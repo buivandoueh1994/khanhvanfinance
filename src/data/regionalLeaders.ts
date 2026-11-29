@@ -256,7 +256,7 @@ export const REGIONAL_ORG_BRANCHES: OrgAreaBranch[] = [
       },
     ],
     moreCountNote:
-      'Cùng các quản lý UM (Tằng Thị Hoài Linh, Nguyễn Cao Tường Dung, Đỗ Thị Hà Phi Yến, Nguyễn Thị Thủy Triều, Võ Thị Quỳnh Thi, Tằng Hoài Tâm, Vũ Ngọc Thảo Phương, Bùi Thị Thu Thảo, Đỗ Thị Thu Hà, Vũ Thị Ngọc Anh, Lê Thị Cẩm Hương, Văn Thụy Hồng Khánh, Dương Thị Xuân Sương) và SUM (Nguyễn Thị Ngọc Đầy, Lương Thị Thanh Huyền, Nguyễn Thị Hoa, Nguyễn Thanh Thiên Vân) trực thuộc HCM69.',
+      'Cùng các quản lý UM (Tằng Thị Hoài Linh, Nguyễn Cao Tường Dung, Đỗ Thị Hà Phi Yến, Nguyễn Thị Thủy Triều, Võ Thị Quỳnh Thi, Tằng Hoài Tâm, Vũ Ngọc Thảo Phương, Bùi Thị Thu Thảo, Đỗ Thị Thu Hà, Vũ Thị Ngọc Anh, Lê Thị Cẩm Hương, Văn Thụy Hồng Khánh, Dương Thị Xuân Sương, Hà Hương Giang) và SUM (Nguyễn Thị Ngọc Đầy, Lương Thị Thanh Huyền, Nguyễn Thị Hoa, Nguyễn Thanh Thiên Vân) trực thuộc HCM69.',
   },
   {
     code: 'MN111',
@@ -382,7 +382,7 @@ export const REGIONAL_ORG_BRANCHES: OrgAreaBranch[] = [
       },
     ],
     moreCountNote:
-      'Cùng các quản lý UM (Nguyễn Thị Sen, Tôn Nữ Thùy Dương, Nguyễn Thị Ngọc Tâm, Nguyễn Thị Hương Giang) và SUM Bùi Phước Ngoan trực thuộc SG169.',
+      'Cùng các quản lý UM (Nguyễn Thị Sen, Tôn Nữ Thùy Dương, Nguyễn Thị Ngọc Tâm, Nguyễn Thị Hương Giang, Nguyễn Thị Nga) và SUM Bùi Phước Ngoan trực thuộc SG169.',
   },
 ];
 
@@ -2322,23 +2322,24 @@ export const REGIONAL_LEADERS: RegionalLeader[] = [
     tierKey: 'UM',
     tierLabel: 'Trưởng Nhóm Kinh doanh',
     unitCode: 'SG169',
-    directLeader: 'SM Trương Thị Huyền Trang',
+    directLeader: 'SUM Bùi Phước Ngoan • SM Trương Thị Huyền Trang',
     joinedYear: '2025',
-    tenureLabel: 'Gia nhập 2025 • Controller Maersk & 3 năm tại Nhật Bản',
+    tenureLabel: 'Gia nhập 2025 • 8 năm Kế toán Đa ngành & 3 năm tại Nhật Bản',
     industryKey: 'FINANCE_ACC',
-    priorBackgroundShort: 'Nguyên Kế toán trưởng • Controller LF Logistics (Maersk) • 3 năm tại Nhật',
+    priorBackgroundShort: '8 năm Kế toán ngành Bán lẻ, Sản phẩm & Logistics • 3 năm tại Nhật Bản',
     priorBackgroundFull:
-      'Nguyên Kế toán trưởng Công ty GDV, Financial Controller tại LF Logistics (Tập đoàn Maersk), Supervisor Circle K, 3 năm học tập và sinh sống tại Nhật Bản',
+      '8 năm kinh nghiệm Kế toán trong lĩnh vực Bán lẻ (Retail), Sản phẩm và Logistics; 3 năm học tập và sinh sống tại Nhật Bản',
     teamScaleBadge: 'Top 10 Toàn quốc 12/2025',
-    highlightNote: 'Manulife Pro Vàng, Top 10 Đại lý mới xuất sắc toàn quốc ngay tháng đầu hoạt động (12/2025)',
+    highlightNote:
+      'Manulife Pro Vàng, Top 10 Đại lý mới hoạt động xuất sắc toàn quốc ngay tháng đầu tiên (12/2025)',
     quote: 'Làm đúng trước, làm giỏi sau.',
     cardSummary:
-      'Từng là Financial Controller tại tập đoàn Maersk, có 3 năm sống tại Nhật Bản, chị lọt Top 10 toàn quốc ngay tháng đầu gia nhập SG169.',
+      'Có 3 năm học tập, sinh sống tại Nhật Bản và 8 năm làm kế toán đa ngành, chị vào Top 10 toàn quốc ngay tháng đầu gia nhập SG169.',
     editorialBio: [
-      'Nguyễn Thị Ngọc Tâm từng sống và học tập 3 năm tại Nhật Bản, làm Kế toán trưởng doanh nghiệp và Financial Controller tại LF Logistics (thuộc Tập đoàn vận tải biển toàn cầu Maersk). Chị gặp Giám đốc Khu vực Huyền Trang trong một buổi thăm khám sức khỏe định kỳ.',
-      'Ban đầu chị chỉ định tìm hiểu thêm về Luật Kinh doanh Bảo hiểm, nhưng môi trường thân thiện và văn hóa “Làm đúng trước, làm giỏi sau” tại SG169 khiến chị theo nghề thật sự. Dùng tư duy kiểm soát tài chính cho từng bản hoạch định bảo vệ trụ cột, Tâm Nguyễn đạt Manulife Pro Vàng và vào Top 10 Tư vấn viên mới tiêu biểu toàn quốc ngay tháng đầu hoạt động.',
+      'Nguyễn Thị Ngọc Tâm có 3 năm học tập, sinh sống tại Nhật Bản cùng 8 năm làm kế toán trong các ngành Bán lẻ, Sản phẩm và Logistics. Chị gặp Giám đốc Khu vực Trương Thị Huyền Trang trong một buổi thăm khám sức khỏe định kỳ.',
+      'Ban đầu chị chỉ định tìm hiểu thêm kiến thức về luật bảo hiểm để tận dụng thời gian rảnh, nhưng môi trường làm việc thân thiện, nhiệt tình và văn hóa “Làm đúng trước, làm giỏi sau” tại Khu vực SG169 thuộc Green Power Group đã giữ chị theo nghề nghiêm túc. Vận dụng nền tảng tài chính và kế toán để giúp khách hàng hiểu đúng, bảo vệ người trụ cột, Tâm Nguyễn đạt Manulife Pro Vàng và vào Top 10 Đại lý mới xuất sắc toàn quốc ngay tháng đầu hoạt động.',
     ],
-    badges: ['Top 10 Tân Binh Toàn Quốc', 'Manulife Pro Vàng', 'Cựu Controller Maersk'],
+    badges: ['Top 10 Tân Binh Toàn Quốc', 'Manulife Pro Vàng', '8 Năm Kế Toán Đa Ngành'],
     specialties: [
       'Hoạch định Hưu trí & Học vấn',
       'Bảo vệ Trụ cột Gia đình',
@@ -2385,7 +2386,7 @@ export const REGIONAL_LEADERS: RegionalLeader[] = [
       'Sau 18 năm làm thẩm định ngân hàng và doanh nghiệp, cùng 2 lần gia đình trực tiếp nhận quyền lợi bồi thường, chị theo đuổi “Bảo hiểm tử tế” tại SG169.',
     editorialBio: [
       'Nguyễn Thị Hương Giang có 7 năm làm Chuyên viên Thẩm định Tài chính tại ngân hàng và 11 năm làm việc trong doanh nghiệp, quen đánh giá mọi kế hoạch tài chính bằng con số thực. Bước ngoặt đưa chị đến với nghề tư vấn là trải nghiệm của chính mình: hai lần bản thân và gia đình nhận quyền lợi bồi thường y tế, chị thấy bảo hiểm là chỗ dựa đúng lúc cần nhất.',
-      'Hương Giang gia nhập Khu vực SG169 thuộc Green Power Group từ năm 2024 cùng Giám đốc Khu vực Huyền Trang. Chị thấy hợp với tập thể lấy “Bảo hiểm tử tế” làm kim chỉ nam, đúng với cách sống tử tế và văn minh mà chị giữ.',
+      'Hương Giang gia nhập Khu vực SG169 thuộc Green Power Group từ năm 2024 cùng Giám đốc Khu vực Trương Thị Huyền Trang. Chị thấy hợp với tập thể lấy “Bảo hiểm tử tế” làm kim chỉ nam, đúng với cách sống tử tế và văn minh mà chị giữ.',
     ],
     badges: ['7 Năm Thẩm Định Ngân Hàng', '11 Năm Doanh Nghiệp', 'Khu vực SG169'],
     specialties: [
@@ -2395,6 +2396,89 @@ export const REGIONAL_LEADERS: RegionalLeader[] = [
       'Xây dựng & Đào tạo Đội ngũ',
     ],
     portrait: '/images/leaders/huong-giang.jpg',
+    gallery: [],
+  },
+  {
+    id: 'ha-huong-giang',
+    index: '49',
+    displayName: 'Hà Hương Giang',
+    fullName: 'Hà Hương Giang',
+    roleBadge: 'UM',
+    roleTitle: 'Trưởng Nhóm Kinh doanh',
+    tierKey: 'UM',
+    tierLabel: 'Trưởng Nhóm Kinh doanh',
+    unitCode: 'HCM69',
+    directLeader: 'SDM Phan Bảo Trân • Territory Head Khánh Vân',
+    joinedYear: '2025',
+    tenureLabel: 'Gia nhập 2025 • 7 năm Hành chính Nhân sự & Thư ký Vận hành',
+    industryKey: 'HR_EDU',
+    priorBackgroundShort: '2 bằng Cử nhân (Kỹ sư Môi trường & QTKD UEH) • 7 năm Hành chính Nhân sự',
+    priorBackgroundFull:
+      'Cử nhân Kỹ sư Môi trường, Cử nhân Quản trị Kinh doanh (ĐH Kinh tế TP.HCM, UEH); 7 năm kinh nghiệm Hành chính, Nhân sự và Thư ký Giám đốc Vận hành Vùng',
+    teamScaleBadge: 'Thăng cấp UM sau 2 tháng',
+    highlightNote:
+      'Thăng cấp Trưởng Nhóm Kinh doanh (UM) ngay trong 2 tháng làm việc đầy đủ đầu tiên tại Manulife (08/2025)',
+    quote: 'Hiểu nghề để vững tin, hiểu người để đồng hành.',
+    cardSummary:
+      'Có 2 bằng cử nhân cùng 7 năm làm Hành chính Nhân sự, chị bước ra khỏi công việc lặp lại mỗi ngày và thăng cấp Trưởng Nhóm Kinh doanh ngay sau 2 tháng đầu tiên tại HCM69.',
+    editorialBio: [
+      'Trước khi gia nhập Manulife năm 2025, Hà Hương Giang tốt nghiệp hai bằng Cử nhân Kỹ sư Môi trường và Quản trị Kinh doanh tại Đại học Kinh tế TP.HCM (UEH), đồng thời có 7 năm làm Hành chính, Nhân sự và Thư ký Giám đốc Vận hành Vùng. Khi nhận ra công việc cũ lặp lại mỗi ngày và ít còn cơ hội học thêm điều mới, chị quyết định bước ra khỏi vùng quen thuộc để tìm một môi trường năng động hơn.',
+      'Tại Khu vực HCM69 thuộc Green Power Group, Hương Giang thăng cấp Trưởng Nhóm Kinh doanh ngay trong 2 tháng làm việc đầy đủ đầu tiên (tháng 08/2025). Chị xem nghề tư vấn là cơ hội học sâu về tài chính, sức khỏe và cách mỗi gia đình chuẩn bị cho tương lai, với nguyên tắc tư vấn chân thành, minh bạch về quyền lợi lẫn điều khoản và đi cùng khách hàng lâu dài.',
+    ],
+    badges: [
+      'Trưởng Nhóm Kinh doanh (UM)',
+      'Thăng Cấp UM Sau 2 Tháng',
+      '7 Năm Hành Chính Nhân Sự',
+    ],
+    specialties: [
+      'Chăm sóc Sức khỏe Cao cấp',
+      'Xây dựng & Đào tạo Đội ngũ',
+      'Hoạch định Hưu trí & Học vấn',
+      'Bảo vệ Trụ cột Gia đình',
+    ],
+    portrait: '/images/leaders/ha-huong-giang.jpg',
+    gallery: [
+      {
+        src: '/images/leaders/gallery/ha-huong-giang-1.jpg',
+        caption:
+          'Vinh danh thăng cấp Trưởng Nhóm Kinh doanh (UM) tháng 08/2025 tại Khu vực HCM69, Green Power Group',
+      },
+    ],
+  },
+  {
+    id: 'nga-nguyen',
+    index: '50',
+    displayName: 'Nga Nguyễn',
+    fullName: 'Nguyễn Thị Nga',
+    roleBadge: 'UM',
+    roleTitle: 'Trưởng Nhóm Kinh doanh',
+    tierKey: 'UM',
+    tierLabel: 'Trưởng Nhóm Kinh doanh',
+    unitCode: 'SG169',
+    directLeader: 'SM Trương Thị Huyền Trang • Territory Head Khánh Vân',
+    joinedYear: '2025',
+    tenureLabel: 'Gia nhập 2025 • 10 năm Kế toán Tổng hợp & Kỹ sư Môi trường',
+    industryKey: 'FINANCE_ACC',
+    priorBackgroundShort: '10 năm Kế toán Tổng hợp • Kỹ sư Môi trường',
+    priorBackgroundFull: 'Kỹ sư Môi trường, 10 năm kinh nghiệm Kế toán tổng hợp doanh nghiệp',
+    teamScaleBadge: 'Manulife Pro Bạc',
+    highlightNote:
+      'Trưởng Nhóm Kinh doanh SG169, danh hiệu Manulife Pro Bạc với nền tảng 10 năm Kế toán tổng hợp',
+    quote:
+      'Lấy chữ Tâm làm gốc, lấy chữ Tín làm đường, lấy sự tử tế làm hành trang và lấy giá trị mang đến cho khách hàng làm thước đo thành công.',
+    cardSummary:
+      'Sau 10 năm làm kế toán tổng hợp, chị đến tìm hiểu bảo hiểm cho gia đình rồi gắn bó cùng Khu vực SG169 vì gặp những người làm nghề đặt chữ Tâm lên đầu.',
+    editorialBio: [
+      'Có nền tảng Kỹ sư Môi trường và 10 năm làm Kế toán tổng hợp, Nguyễn Thị Nga ban đầu tìm đến Manulife với mục đích tìm hiểu thật kỹ về bảo hiểm để tự trang bị cho gia đình mình.',
+      'Sau buổi gặp Territory Head Khánh Vân cùng các anh chị quản lý và thành viên Khu vực SG169 thuộc Green Power Group, chị nhận thấy tinh thần làm nghề luôn đặt chữ Tâm lên đầu, đúng với nguyên tắc làm việc suốt 10 năm kế toán của mình. Nga Nguyễn quyết định gia nhập đội ngũ để học hỏi bài bản, đạt danh hiệu Manulife Pro Bạc và nay đảm nhiệm vai trò Trưởng Nhóm Kinh doanh (UM).',
+    ],
+    badges: ['Trưởng Nhóm Kinh doanh (UM)', 'Manulife Pro Bạc', '10 Năm Kế Toán Tổng Hợp'],
+    specialties: [
+      'Hoạch định Hưu trí & Học vấn',
+      'Bảo vệ Trụ cột Gia đình',
+      'Chăm sóc Sức khỏe Cao cấp',
+    ],
+    portrait: '/images/leaders/nga-nguyen.jpg',
     gallery: [],
   },
 ];

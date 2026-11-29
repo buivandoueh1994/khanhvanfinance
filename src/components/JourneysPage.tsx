@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { JOURNEY_CHAPTERS, JourneyChapter, JourneyPhoto } from '../data/journeys';
+import { REGIONAL_LEADERS } from '../data/regionalLeaders';
 import { VideoItem } from '../data/videos';
 import { AiAdvisorWidget } from './AiAdvisorWidget';
 import { JourneyMap } from './JourneyMap';
@@ -1676,7 +1677,7 @@ export const JourneysPage: React.FC = () => {
                     href="/green-power"
                     className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.15em] text-[#E8D3A6] hover:text-white font-semibold pt-1"
                   >
-                    <span>Xem hồ sơ 48 Quản lý Green Power Group</span>
+                    <span>Xem hồ sơ {REGIONAL_LEADERS.length} Quản lý Green Power Group</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
                 </div>
