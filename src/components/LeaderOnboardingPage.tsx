@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useScrollDirection } from '../utils/useScrollDirection';
 import {
   ArrowLeft,
   Award,
@@ -69,7 +70,7 @@ const ROLE_OPTIONS: RoleOption[] = [
   },
 ];
 
-const UNIT_SUGGESTIONS = ['HCM69', 'MN111', 'SG168', 'SG169'];
+const UNIT_SUGGESTIONS = ['HCM69', 'MN111', 'SG168', 'SG169', 'GVA01', 'HCM02', 'HCM03'];
 
 const ACHIEVEMENT_CHIPS = [
   'MDRT',
@@ -209,7 +210,7 @@ const LeaderPreviewCard: React.FC<{ profile: LeaderProfileData }> = ({ profile }
             </div>
           )}
           {profile.unitCode && (
-            <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0A3622]/90 backdrop-blur-xs text-[#FAF9F5] text-[10px] uppercase tracking-[0.2em] font-medium rounded-[2px]">
+            <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0A3622]/90 backdrop-blur-sm text-[#FAF9F5] text-[10px] uppercase tracking-[0.2em] font-medium rounded-[2px]">
               {profile.unitCode}
             </span>
           )}
@@ -360,7 +361,7 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
           <div className="flex items-center gap-3">
             <span className="w-1 h-5 bg-[#008746] rounded-full" />
             <div>
-              <span className="font-serif text-lg tracking-wide font-semibold text-[#181F1C]">
+              <span className="font-serif text-lg tracking-wide font-semibold text-[#181F1C] leading-[1.32] pt-[1px] inline-block">
                 KHÁNH VÂN
               </span>
               <span className="hidden sm:inline text-xs text-[#56605B] ml-2">
@@ -635,6 +636,7 @@ export const LeaderOnboardingPage: React.FC = () => {
   const [submittedProfile, setSubmittedProfile] =
     useState<LeaderProfileData | null>(null);
   const [wasUpdated, setWasUpdated] = useState(false);
+  const { hiddenOnScroll } = useScrollDirection({ topSafeZone: 84 });
 
   useEffect(() => {
     document.title =
@@ -965,11 +967,15 @@ export const LeaderOnboardingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-[#181F1C]">
       {/* TOP BAR */}
-      <header className="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-15 sm:h-16 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2.5 group">
-            <span className="w-[3px] h-4 bg-[#008746] inline-block" />
-            <span className="font-serif text-lg sm:text-xl tracking-[0.06em] text-[#181F1C] font-medium">
+      <header
+        className={`sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
+          hiddenOnScroll ? '-translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-[60px] sm:h-16 flex items-center justify-between gap-2">
+          <a href="/" className="flex items-center gap-2.5 group shrink-0">
+            <span className="w-[3px] h-5 bg-[#008746] inline-block" />
+            <span className="font-serif text-lg sm:text-xl tracking-[0.06em] text-[#181F1C] font-medium leading-[1.32] pt-[1px] whitespace-nowrap">
               KHÁNH VÂN
             </span>
           </a>
@@ -1269,7 +1275,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   )}
 
                   {uploadingPortrait && (
-                    <div className="absolute inset-0 bg-[#181F1C]/70 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 p-4">
+                    <div className="absolute inset-0 bg-[#181F1C]/70 backdrop-blur-sm flex flex-col items-center justify-center text-white gap-2 p-4">
                       <Loader2 className="w-7 h-7 animate-spin text-[#00A758]" />
                       <span className="text-xs font-medium">
                         Đang tải ảnh gốc HD lên...

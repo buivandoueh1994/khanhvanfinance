@@ -358,10 +358,10 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
 
                         {/* Top Overlay: Folder Badge + Views */}
                         <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] uppercase tracking-[0.16em] text-white bg-[#0A3622]/90 backdrop-blur-xs px-2.5 py-1 rounded-[2px] font-medium">
+                          <span className="text-[10px] uppercase tracking-[0.16em] text-white bg-[#0A3622]/90 backdrop-blur-sm px-2.5 py-1 rounded-[2px] font-medium">
                             {video.folderShort}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] text-white bg-black/65 backdrop-blur-xs px-2.5 py-1 rounded-[2px] font-medium">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-white bg-black/65 backdrop-blur-sm px-2.5 py-1 rounded-[2px] font-medium">
                             <Eye className="w-3 h-3 text-[#4ADE80]" />
                             {video.views} lượt xem
                           </span>
@@ -376,7 +376,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
 
                         {/* Bottom Subtag inside thumbnail */}
                         <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between">
-                          <span className="text-[10px] uppercase tracking-[0.16em] text-[#EAE7DF] bg-black/55 backdrop-blur-xs px-2.5 py-0.5 rounded-[2px]">
+                          <span className="text-[10px] uppercase tracking-[0.16em] text-[#EAE7DF] bg-black/55 backdrop-blur-sm px-2.5 py-0.5 rounded-[2px]">
                             {video.subtag}
                           </span>
                         </div>
@@ -384,7 +384,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
 
                       {/* CARD BODY: TITLE & SHORT NOTE */}
                       <div className="p-5 sm:p-6 pb-4">
-                        <h3 className="font-sans font-semibold text-base sm:text-[18px] text-[#181F1C] group-hover:text-[#0A3622] leading-[1.38] transition-colors mb-2.5 tracking-tight line-clamp-2">
+                        <h3 className="font-sans font-semibold text-base sm:text-[18px] text-[#181F1C] group-hover:text-[#0A3622] leading-[1.45] transition-colors mb-2.5 tracking-tight line-clamp-2">
                           {video.title}
                         </h3>
 
@@ -579,7 +579,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
             onWheel={handleModalWheel}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="fixed inset-0 z-50 bg-[#0D1210]/92 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-[#0D1210]/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
           >
             {/* TIKTOK-STYLE FLOATING UP/DOWN NAVIGATION RAIL (DESKTOP LEFT SIDE) */}
             {playlist.length > 1 && (
@@ -590,7 +590,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
                 <button
                   type="button"
                   onClick={goToPrevVideo}
-                  className="w-11 h-11 rounded-full bg-white/12 hover:bg-[#008746] text-white border border-white/20 flex items-center justify-center backdrop-blur-md transition-all shadow-lg active:scale-95"
+                  className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#008746] text-white border border-white/20 flex items-center justify-center backdrop-blur-md transition-all shadow-lg active:scale-95"
                   title="Video trước (lướt lên hoặc nhấn phím mũi tên lên)"
                   aria-label="Video trước"
                 >
@@ -602,7 +602,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
                 <button
                   type="button"
                   onClick={goToNextVideo}
-                  className="w-11 h-11 rounded-full bg-white/12 hover:bg-[#008746] text-white border border-white/20 flex items-center justify-center backdrop-blur-md transition-all shadow-lg active:scale-95"
+                  className="w-11 h-11 rounded-full bg-white/15 hover:bg-[#008746] text-white border border-white/20 flex items-center justify-center backdrop-blur-md transition-all shadow-lg active:scale-95"
                   title="Video tiếp theo (lướt xuống hoặc nhấn phím mũi tên xuống)"
                   aria-label="Video tiếp theo"
                 >

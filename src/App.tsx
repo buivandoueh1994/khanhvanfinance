@@ -16,6 +16,7 @@ import { VIDEO_LIBRARY, VideoItem } from './data/videos';
 import { VideoLibrarySection } from './components/VideoLibrarySection';
 import { AiAdvisorWidget } from './components/AiAdvisorWidget';
 import { trackEvent, trackLeadConversion } from './utils/analytics';
+import { useScrollDirection } from './utils/useScrollDirection';
 
 const FACEBOOK_URL = 'https://www.facebook.com/nguyen.t.van.9250?locale=vi_VN';
 const ZALO_URL = 'https://zalo.me/0931579771';
@@ -1186,7 +1187,8 @@ function renderArticleContent(content: string | string[]) {
 }
 
 export function App() {
-  const [scrolled, setScrolled] = useState(false);
+  const { scrolled, hiddenOnScroll, contactInView, suppressAutoHide } =
+    useScrollDirection({ contactSectionId: 'lien-he' });
   const [activeSection, setActiveSection] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tất cả');
@@ -1208,7 +1210,6 @@ export function App() {
   useEffect(() => {
     const trackedIds = ['cau-chuyen', 'thu-vien-video', 'goc-nhin'];
     const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
       let current = '';
       for (const id of trackedIds) {
         const el = document.getElementById(id);
@@ -1518,13 +1519,15 @@ export function App() {
     <div className="min-h-screen bg-[#FAF9F5] text-[#181F1C]">
       {/* 1. MINIMALIST EDITORIAL HEADER */}
       <header
-        className={`fixed top-0 inset-x-0 transition-all duration-300 ${
+        className={`fixed top-0 inset-x-0 transition-all duration-300 ease-out will-change-transform ${
           activeArticle || activeVideo || lightbox
             ? 'z-0 opacity-0 pointer-events-none'
-            : 'z-50 opacity-100'
+            : hiddenOnScroll && !mobileMenuOpen
+            ? 'z-50 -translate-y-full pointer-events-none'
+            : 'z-50 translate-y-0 opacity-100'
         } ${
           scrolled
-            ? 'bg-[#FAF9F5]/92 backdrop-blur-md border-b border-[#E4E1D8] py-2.5 sm:py-3.5'
+            ? 'bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] py-2.5 sm:py-3.5'
             : 'bg-[#FAF9F5] border-b border-[#E4E1D8]/60 py-2.5 sm:py-5'
         }`}
       >
@@ -1542,7 +1545,7 @@ export function App() {
 
             <a href="#" className="flex items-center gap-2.5 sm:gap-3 shrink-0 whitespace-nowrap group">
               <span className="w-[3px] h-5 bg-[#008746] inline-block" />
-              <span className="font-serif text-lg sm:text-[22px] font-medium tracking-[0.12em] sm:tracking-[0.14em] uppercase text-[#181F1C]">
+              <span className="font-serif text-lg sm:text-[22px] font-medium tracking-[0.12em] sm:tracking-[0.14em] uppercase text-[#181F1C] leading-[1.32] pt-[1px]">
                 Khánh Vân
               </span>
             </a>
@@ -1560,6 +1563,7 @@ export function App() {
                   <a
                     key={item.href}
                     href={item.href}
+                    onClick={() => suppressAutoHide()}
                     className={`relative py-1.5 whitespace-nowrap text-[11px] xl:text-[11.5px] uppercase tracking-[0.15em] transition-colors ${
                       isActive
                         ? 'text-[#0A3622] font-semibold'
@@ -1600,6 +1604,7 @@ export function App() {
 
             <a
               href="#lien-he"
+              onClick={() => suppressAutoHide()}
               className="hidden sm:inline-flex whitespace-nowrap items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-[#0A3622] border-b border-[#0A3622] pb-1 hover:text-[#008746] hover:border-[#008746] transition-colors font-medium"
             >
               <span>Liên hệ riêng</span>
@@ -1645,7 +1650,10 @@ export function App() {
                   <a
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
                     className="text-xs uppercase tracking-[0.18em] text-[#181F1C] py-2.5 min-h-[44px] flex items-center justify-between border-b border-[#E4E1D8]/60 active:text-[#008746] transition-colors"
                   >
                     <span>{item.label}</span>
@@ -1655,7 +1663,10 @@ export function App() {
                 <div className="pt-3 flex items-center justify-between">
                   <a
                     href="#lien-he"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
                     className="text-xs uppercase tracking-[0.18em] text-[#008746] font-semibold min-h-[44px] flex items-center"
                   >
                     Liên hệ riêng &rarr;
@@ -1686,7 +1697,7 @@ export function App() {
       </header>
 
       {/* 2A. FULL-BLEED STICKY HERO STAGE — CURTAIN-REVEAL ON SCROLL (LIKE THAIVANLINH.COM) */}
-      <div className="mt-[65px] sm:mt-[77px] sticky top-[65px] z-0 w-full bg-[#EAE7DF] overflow-hidden">
+      <div className="mt-[65px] sm:mt-[77px] sticky top-0 z-0 w-full bg-[#EAE7DF] overflow-hidden">
         <figure
           onClick={() =>
             setLightbox({
@@ -1732,7 +1743,7 @@ export function App() {
               </div>
 
               <div className="space-y-3">
-                <h1 className="font-serif text-5xl sm:text-6xl lg:text-[72px] font-normal tracking-tight text-[#181F1C] leading-[1.02]">
+                <h1 className="font-serif text-5xl sm:text-6xl lg:text-[72px] font-normal tracking-tight text-[#181F1C] leading-[1.14]">
                   Khánh Vân
                 </h1>
                 <div className="border-l-2 border-[#008746] pl-4 sm:pl-5 py-1">
@@ -1749,10 +1760,10 @@ export function App() {
               <div className="pt-1 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-5">
                 <a
                   href="#lien-he"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 bg-[#0A3622] hover:bg-[#008746] text-white text-[11px] uppercase tracking-[0.22em] font-medium transition-all duration-300 shadow-[0_12px_24px_-8px_rgba(10,54,34,0.3)] hover:shadow-[0_16px_32px_-8px_rgba(0,135,70,0.35)] rounded-[3px] min-h-[44px]"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 sm:gap-3 px-5 sm:px-7 py-4 bg-[#0A3622] hover:bg-[#008746] text-white text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.22em] font-medium whitespace-nowrap transition-all duration-300 shadow-[0_12px_24px_-8px_rgba(10,54,34,0.3)] hover:shadow-[0_16px_32px_-8px_rgba(0,135,70,0.35)] rounded-[3px] min-h-[44px]"
                 >
-                  <span>Đặt lịch trao đổi 1-1</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Đặt lịch trao đổi 1&#8209;1</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </a>
                 <a
                   href="#cau-chuyen"
@@ -1763,18 +1774,18 @@ export function App() {
               </div>
 
               {/* Dải Micro Trust-Metrics */}
-              <div className="pt-6 sm:pt-7 border-t border-[#E4E1D8] grid grid-cols-3 gap-4">
+              <div className="pt-6 sm:pt-7 border-t border-[#E4E1D8] grid grid-cols-3 gap-3 sm:gap-4">
                 <div>
-                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none">08+</div>
-                  <div className="text-[10px] uppercase tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Năm Banker ANZ</div>
+                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none whitespace-nowrap">08+</div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Năm Banker ANZ</div>
                 </div>
-                <div className="border-l border-[#E4E1D8] pl-4">
-                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none">Top 1</div>
-                  <div className="text-[10px] uppercase tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Lãnh Đạo Châu Á</div>
+                <div className="border-l border-[#E4E1D8] pl-3 sm:pl-4">
+                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none whitespace-nowrap">Top 1</div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Lãnh Đạo Châu Á</div>
                 </div>
-                <div className="border-l border-[#E4E1D8] pl-4">
-                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none">500+</div>
-                  <div className="text-[10px] uppercase tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Nhân Sự Đội Ngũ</div>
+                <div className="border-l border-[#E4E1D8] pl-3 sm:pl-4">
+                  <div className="font-serif text-2xl sm:text-3xl text-[#0A3622] font-normal leading-none whitespace-nowrap">500+</div>
+                  <div className="text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#858E89] mt-1.5 font-medium">Nhân Sự Đội Ngũ</div>
                 </div>
               </div>
             </div>
@@ -1786,7 +1797,7 @@ export function App() {
                   setLightbox({
                     src: '/images/VanPhong_ChiVanCungTapThe_AnhSangTuNhien.jpg',
                     fig: 'ĐỘI NGŨ QUẢN LÝ',
-                    title: 'Khánh Vân cùng hơn 35 quản lý cấp cao và đội ngũ hơn 500 nhân sự',
+                    title: 'Khánh Vân cùng 64 quản lý và đội ngũ hơn 500 nhân sự',
                     subtitle:
                       'Chị Khánh Vân (áo vest trắng, ngồi giữa) cùng đội ngũ quản lý và chuyên viên tại văn phòng Manulife Việt Nam.',
                   })
@@ -2255,7 +2266,7 @@ export function App() {
       </section>
 
       {/* 6. TỦ SÁCH QUẢN TRỊ & GÓC NHÌN ĐỒNG HÀNH — COMPACT EDITORIAL BOOKSHELF */}
-      <section id="tu-sach" className="py-16 lg:py-22 border-b border-[#E4E1D8] bg-[#FAF9F5]">
+      <section id="tu-sach" className="py-16 lg:py-24 border-b border-[#E4E1D8] bg-[#FAF9F5]">
         <div className="max-w-[1280px] mx-auto px-6 sm:px-10">
           {/* Compact Split Header Bar */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 mb-8 border-b border-[#E4E1D8]">
@@ -2437,7 +2448,7 @@ export function App() {
       </div>
 
       {/* 7B. FULL-BLEED STICKY CAPPADOCIA SUNRISE STAGE — CURTAIN-REVEAL ON SCROLL */}
-      <div className="sticky top-[65px] z-10 w-full bg-[#181F1C] overflow-hidden">
+      <div className="sticky top-0 z-10 w-full bg-[#181F1C] overflow-hidden">
         <figure
           onClick={() =>
             setLightbox({
@@ -2547,7 +2558,7 @@ export function App() {
                   </a>
                   <a
                     href="/green-power"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-white/8 hover:bg-white/15 text-[#FAF9F5] border border-white/20 text-[11px] uppercase tracking-[0.16em] font-semibold rounded-[3px] transition-colors min-h-[46px]"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-white/10 hover:bg-white/15 text-[#FAF9F5] border border-white/20 text-[11px] uppercase tracking-[0.16em] font-semibold rounded-[3px] transition-colors min-h-[46px]"
                   >
                     <span>Xem Green Power Group</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -3238,13 +3249,16 @@ export function App() {
       <AiAdvisorWidget
         onOpenVideo={(video) => openVideo(video)}
         hidden={Boolean(activeArticle || activeVideo || lightbox)}
+        minimizedOnScroll={hiddenOnScroll || contactInView}
       />
 
       {/* FLOATING QUICK CONTACT BUTTONS — MOVED TO THE LEFT SIDE FOR A CLEAN & SPACIOUS LAYOUT */}
       <aside
         aria-label="Kênh kết nối trực tiếp Khánh Vân"
-        className={`fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-3.5 sm:left-6 z-40 flex flex-col gap-2.5 sm:gap-4 items-start pointer-events-auto select-none transition-all duration-300 ${
-          activeArticle || activeVideo || lightbox ? 'opacity-0 pointer-events-none translate-y-4' : 'opacity-100 translate-y-0'
+        className={`fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-3.5 sm:left-6 z-40 flex flex-col gap-2.5 sm:gap-4 items-start select-none transition-all duration-300 ease-out ${
+          activeArticle || activeVideo || lightbox || hiddenOnScroll || contactInView
+            ? 'opacity-0 pointer-events-none translate-y-4'
+            : 'opacity-100 pointer-events-auto translate-y-0'
         }`}
       >
         {/* 1. NÚT ZALO CHÍNH THỨC (MANULIFE EMERALD) */}
@@ -3262,9 +3276,7 @@ export function App() {
             <span className="relative z-10 font-sans font-extrabold tracking-tight text-[11px] sm:text-[13.5px] text-white leading-none select-none">
               Zalo
             </span>
-            <span className="
-              absolute bottom-0 right-0 z-20 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#22C55E] border-2 border-white rounded-full shadow-xs
-            " />
+            <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#22C55E] border-2 border-white rounded-full shadow-sm" />
           </a>
 
           <div className="hidden md:flex items-center gap-2 px-3.5 py-2 ml-3.5 rounded-full bg-[#0A3622]/95 backdrop-blur-md text-[#FAF9F5] text-xs shadow-[0_8px_24px_rgba(10,54,34,0.24)] border border-[#00A758]/35 whitespace-nowrap opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 pointer-events-none">
@@ -3284,10 +3296,10 @@ export function App() {
             className="relative w-10 h-10 sm:w-[50px] sm:h-[50px] rounded-full flex items-center justify-center bg-gradient-to-br from-[#0D5C38] via-[#0A3622] to-[#062316] text-white shadow-[0_6px_20px_rgba(10,54,34,0.34)] hover:shadow-[0_10px_28px_rgba(0,135,70,0.48)] hover:-translate-y-0.5 active:scale-95 transition-all duration-300 border-2 border-white"
           >
             {/* Gentle breathing halo ring (staggered) */}
-            <span className="manulife-halo-delayed absolute -inset-1 rounded-full bg-[#008746]/32 pointer-events-none" />
+            <span className="manulife-halo-delayed absolute -inset-1 rounded-full bg-[#008746]/30 pointer-events-none" />
 
             <MessengerBrandSvg className="w-5 h-5 sm:w-[25px] sm:h-[25px] text-white relative z-10" />
-            <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#22C55E] border-2 border-white rounded-full shadow-xs" />
+            <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#22C55E] border-2 border-white rounded-full shadow-sm" />
           </a>
 
           <div className="hidden md:flex items-center gap-2 px-3.5 py-2 ml-3.5 rounded-full bg-[#0A3622]/95 backdrop-blur-md text-[#FAF9F5] text-xs shadow-[0_8px_24px_rgba(10,54,34,0.24)] border border-[#00A758]/35 whitespace-nowrap opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 pointer-events-none">
@@ -3306,7 +3318,7 @@ export function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => closeArticle()}
-            className="fixed inset-0 z-50 bg-[#181F1C]/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-6 lg:p-8"
+            className="fixed inset-0 z-50 bg-[#181F1C]/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6 lg:p-8"
           >
             <motion.div
               initial={{ y: 40, opacity: 0 }}
@@ -3317,7 +3329,7 @@ export function App() {
               className="w-full h-[100dvh] sm:h-auto sm:max-h-[88vh] sm:max-w-3xl bg-[#FAF9F5] sm:border sm:border-[#DCD8CE] flex flex-col overflow-hidden sm:rounded-[6px] shadow-2xl relative"
             >
               {/* STICKY TOP APP HEADER BAR */}
-              <div className="sticky top-0 z-30 bg-[#FAF9F5]/96 backdrop-blur-md border-b border-[#E4E1D8] px-4 sm:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shrink-0">
+              <div className="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] px-4 sm:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shrink-0">
                 <button
                   type="button"
                   onClick={() => closeArticle()}
@@ -3489,7 +3501,7 @@ export function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setLightbox(null)}
-            className="fixed inset-0 z-50 bg-[#181F1C]/92 backdrop-blur-xs flex items-center justify-center p-2 sm:p-8"
+            className="fixed inset-0 z-50 bg-[#181F1C]/95 backdrop-blur-sm flex items-center justify-center p-2 sm:p-8"
           >
             <motion.div
               initial={{ scale: 0.97, opacity: 0 }}
@@ -3507,7 +3519,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setLightbox(null)}
-                  className="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 rounded-full bg-black/60 sm:bg-[#FAF9F5] text-white sm:text-[#181F1C] flex items-center justify-center backdrop-blur-xs z-20 min-h-[44px] min-w-[44px]"
+                  className="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 rounded-full bg-black/60 sm:bg-[#FAF9F5] text-white sm:text-[#181F1C] flex items-center justify-center backdrop-blur-sm z-20 min-h-[44px] min-w-[44px]"
                   aria-label="Đóng"
                 >
                   <X className="w-4 h-4" />

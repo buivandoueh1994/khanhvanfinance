@@ -27,6 +27,7 @@ import { VideoItem } from '../data/videos';
 import { AiAdvisorWidget } from './AiAdvisorWidget';
 import { JourneyMap } from './JourneyMap';
 import { trackEvent, trackLeadConversion } from '../utils/analytics';
+import { useScrollDirection } from '../utils/useScrollDirection';
 
 const ZALO_URL = 'https://zalo.me/0931579771';
 const FACEBOOK_URL = 'https://www.facebook.com/nguyen.t.van.9250?locale=vi_VN';
@@ -321,6 +322,10 @@ export const JourneysPage: React.FC = () => {
   const anyModalOpen = Boolean(
     selectedChapter || activeReel || lightbox || activeVideo
   );
+  const { hiddenOnScroll, suppressAutoHide } = useScrollDirection({
+    contactSectionId: 'ket-noi-dong-hanh',
+  });
+  const hideHeader = hiddenOnScroll && !mobileMenuOpen && !anyModalOpen;
   const showFloatingDock = pastHero && !contactVisible && !anyModalOpen;
 
   useEffect(() => {
@@ -411,7 +416,11 @@ export const JourneysPage: React.FC = () => {
       {/* =================================================================== */}
       {/* STICKY EDITORIAL HEADER + READING PROGRESS + SCROLL-SPY NAV */}
       {/* =================================================================== */}
-      <header className="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8]">
+      <header
+        className={`sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
+          hideHeader ? '-translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
         <div className="max-w-[1320px] w-full min-w-0 mx-auto px-4 sm:px-8 xl:px-10 h-[62px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-5">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
             <button
@@ -426,12 +435,13 @@ export const JourneysPage: React.FC = () => {
 
             <a href="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
               <span className="w-[3px] h-7 sm:h-8 bg-[#008746] rounded-full shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="font-serif text-[17px] sm:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-none truncate">
+              <div className="flex flex-col min-w-0 py-0.5">
+                <span className="font-serif text-[17px] sm:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-[1.32] pt-[1px] whitespace-nowrap">
                   KHÁNH VÂN
                 </span>
-                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.14em] sm:tracking-[0.18em] text-[#56605B] font-medium mt-1 truncate">
-                  Những chuyến đi • 16+ Quốc gia
+                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.12em] sm:tracking-[0.18em] text-[#56605B] font-medium leading-[1.35] mt-0.5 whitespace-nowrap">
+                  <span className="sm:hidden">Những chuyến đi</span>
+                  <span className="hidden sm:inline">Những chuyến đi • 16+ Quốc gia</span>
                 </span>
               </div>
             </a>
@@ -451,6 +461,7 @@ export const JourneysPage: React.FC = () => {
                   <a
                     key={sec.id}
                     href={`#${sec.id}`}
+                    onClick={() => suppressAutoHide()}
                     className={`relative py-1.5 whitespace-nowrap text-[11px] uppercase tracking-[0.14em] transition-colors ${
                       isActive
                         ? 'text-[#0A3622] font-semibold'
@@ -492,6 +503,7 @@ export const JourneysPage: React.FC = () => {
             </a>
             <a
               href="#ket-noi-dong-hanh"
+              onClick={() => suppressAutoHide()}
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0A3622] hover:bg-[#008746] text-[#FAF9F5] text-[11px] uppercase tracking-[0.14em] font-semibold rounded-[3px] transition-colors whitespace-nowrap"
             >
               <span>Liên hệ</span>
@@ -535,7 +547,10 @@ export const JourneysPage: React.FC = () => {
                   <a
                     key={sec.id}
                     href={`#${sec.id}`}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
                     className="text-xs uppercase tracking-[0.16em] text-[#181F1C] py-2.5 min-h-[42px] flex items-center justify-between border-b border-[#E4E1D8]/60 last:border-b-0"
                   >
                     <span>
@@ -548,7 +563,10 @@ export const JourneysPage: React.FC = () => {
                 <div className="pt-2 flex items-center justify-between border-t border-[#E4E1D8]">
                   <a
                     href="#ket-noi-dong-hanh"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
                     className="text-xs uppercase tracking-[0.18em] text-[#008746] font-semibold min-h-[40px] flex items-center"
                   >
                     Liên hệ trực tiếp &rarr;
@@ -574,9 +592,10 @@ export const JourneysPage: React.FC = () => {
                     mobileNavRefs.current[sec.id] = el;
                   }}
                   href={`#${sec.id}`}
+                  onClick={() => suppressAutoHide()}
                   className={`shrink-0 px-2.5 py-1.5 rounded-[3px] border transition-colors whitespace-nowrap ${
                     isActive
-                      ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] font-semibold shadow-xs'
+                      ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] font-semibold shadow-sm'
                       : 'bg-white text-[#4A544F] border-[#E4E1D8]'
                   }`}
                 >
@@ -630,8 +649,8 @@ export const JourneysPage: React.FC = () => {
         </div>
 
         {/* Multi-Stop Filmic Editorial Scrim for Crisp AAA Typography Contrast on All Slides */}
-        <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#051810] via-[#051810]/68 to-[#051810]/32" />
-        <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#051810]/88 via-[#051810]/42 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#051810] via-[#051810]/70 to-[#051810]/30" />
+        <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#051810]/90 via-[#051810]/40 to-transparent" />
 
         {/* Top Bar: Destination Caption (Visible on Both Mobile & Desktop) + Ambient Pause */}
         <div className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-8 pt-4 sm:pt-7 flex items-center justify-between gap-2">
@@ -640,7 +659,7 @@ export const JourneysPage: React.FC = () => {
               0{heroSlideIdx + 1} / 0{HERO_SLIDES.length}
             </span>
             <span className="text-white/35 shrink-0">•</span>
-            <span className="text-white/90 truncate">{HERO_SLIDES[heroSlideIdx].label}</span>
+            <span className="text-white/90 leading-[1.45] py-[1px] truncate">{HERO_SLIDES[heroSlideIdx].label}</span>
           </div>
 
           <button
@@ -672,7 +691,7 @@ export const JourneysPage: React.FC = () => {
               <span>Khánh Vân &amp; những chuyến đi</span>
             </div>
 
-            <h1 className="font-serif text-[32px] sm:text-5xl lg:text-[62px] text-white font-medium leading-[1.12] tracking-[-0.02em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)]">
+            <h1 className="font-serif text-[32px] sm:text-5xl lg:text-[62px] text-white font-medium leading-[1.24] sm:leading-[1.16] tracking-[-0.02em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.35)]">
               Hai cuốn hộ chiếu, một đội ngũ và một mái nhà để về.
             </h1>
 
@@ -738,7 +757,7 @@ export const JourneysPage: React.FC = () => {
                   Hộ chiếu, dùng từ năm 2019
                 </div>
               </div>
-              <div className="sm:border-l sm:border-white/12 sm:pl-6">
+              <div className="sm:border-l sm:border-white/15 sm:pl-6">
                 <div className="font-serif text-[24px] sm:text-3xl text-white font-medium leading-tight">
                   16+ Quốc gia
                 </div>
@@ -746,7 +765,7 @@ export const JourneysPage: React.FC = () => {
                   Đi qua trên hai cuốn hộ chiếu
                 </div>
               </div>
-              <div className="sm:border-l sm:border-white/12 sm:pl-6">
+              <div className="sm:border-l sm:border-white/15 sm:pl-6">
                 <div className="font-serif text-[24px] sm:text-3xl text-white font-medium leading-tight">
                   2 × Top 1
                 </div>
@@ -754,7 +773,7 @@ export const JourneysPage: React.FC = () => {
                   FYP &amp; Duy trì hợp đồng năm 2025
                 </div>
               </div>
-              <div className="sm:border-l sm:border-white/12 sm:pl-6">
+              <div className="sm:border-l sm:border-white/15 sm:pl-6">
                 <div className="font-serif text-[24px] sm:text-3xl text-white font-medium leading-tight">
                   11 Chương
                 </div>
@@ -777,7 +796,7 @@ export const JourneysPage: React.FC = () => {
       {/* =================================================================== */}
       <section
         id="hoi-1-nam-chau"
-        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-22 bg-[#FAF9F5] border-b border-[#E4E1D8]"
+        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-24 bg-[#FAF9F5] border-b border-[#E4E1D8]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-12 sm:space-y-16">
           {/* Act I Manifesto Header */}
@@ -814,7 +833,7 @@ export const JourneysPage: React.FC = () => {
                       loading="lazy"
                       className="w-full h-full object-cover object-[50%_28%] group-hover:scale-[1.03] transition-transform duration-700"
                     />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#072116]/88 text-[#E8D3A6] text-[9.5px] uppercase tracking-[0.16em] font-semibold rounded-[2px]">
+                    <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#072116]/90 text-[#E8D3A6] text-[9.5px] uppercase tracking-[0.16em] font-semibold rounded-[2px]">
                       Khởi điểm 2019
                     </span>
                   </div>
@@ -1106,7 +1125,7 @@ export const JourneysPage: React.FC = () => {
       {/* =================================================================== */}
       <section
         id="hoi-2-chieu-sau"
-        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-22 bg-[#F1EEE6] border-b border-[#E0DCD0]"
+        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-24 bg-[#F1EEE6] border-b border-[#E0DCD0]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-10 sm:space-y-14">
           <div className="max-w-3xl space-y-3">
@@ -1168,7 +1187,7 @@ export const JourneysPage: React.FC = () => {
                     >
                       <source src="/videos/journeys/loop-yentu.mp4?v=3" type="video/mp4" />
                     </video>
-                    <span className="absolute bottom-2.5 left-2.5 right-2.5 px-2 py-1 rounded-[2px] bg-black/70 backdrop-blur-xs text-[9.5px] uppercase tracking-[0.14em] text-[#E8D3A6] text-center">
+                    <span className="absolute bottom-2.5 left-2.5 right-2.5 px-2 py-1 rounded-[2px] bg-black/70 backdrop-blur-sm text-[9.5px] uppercase tracking-[0.14em] text-[#E8D3A6] text-center">
                       Sân khấu Top 1 DRD+
                     </span>
                   </div>
@@ -1274,7 +1293,7 @@ export const JourneysPage: React.FC = () => {
       {chFamily && (
         <section
           id="hoi-3-to-am"
-          className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-22 bg-[#FAF9F5] border-b border-[#E4E1D8]"
+          className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-24 bg-[#FAF9F5] border-b border-[#E4E1D8]"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-9 sm:space-y-12">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-end">
@@ -1352,7 +1371,7 @@ export const JourneysPage: React.FC = () => {
                       <span className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/45 text-white/90 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Maximize2 className="w-3 h-3" />
                       </span>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3.5">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3.5">
                         <span className="text-[11px] text-white leading-snug line-clamp-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]">
                           {ph.caption}
                         </span>
@@ -1425,13 +1444,13 @@ export const JourneysPage: React.FC = () => {
             return (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 {/* Cinema Player Stage (Inline on BOTH Mobile & Desktop — Zero Poster Text Collision) */}
-                <div className="lg:col-span-5 bg-[#0A2B1C] border border-[#E8D3A6]/32 rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-2xl">
+                <div className="lg:col-span-5 bg-[#0A2B1C] border border-[#E8D3A6]/30 rounded-[8px] p-3.5 sm:p-4 space-y-3.5 shadow-2xl">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[10px] uppercase tracking-[0.16em] text-[#E8D3A6] font-semibold truncate">
+                      <div className="text-[10px] uppercase tracking-[0.16em] text-[#E8D3A6] font-semibold leading-[1.45] py-[1px] truncate">
                         {String(currentLoungeIdx + 1).padStart(2, '0')}/{String(screeningReels.length).padStart(2, '0')} • {loungeReel.badge}
                       </div>
-                      <div className="text-[11px] text-[#B7D0C2] mt-0.5 truncate max-w-full">
+                      <div className="text-[11px] text-[#B7D0C2] mt-0.5 leading-[1.45] truncate max-w-full">
                         {loungeReel.countryTag} • {loungeReel.year}
                       </div>
                     </div>
@@ -1557,10 +1576,10 @@ export const JourneysPage: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <div className="font-serif text-[17px] text-white leading-snug truncate">
+                          <div className="font-serif text-[17px] text-white leading-[1.45] py-[1px] truncate">
                             {reel.title}
                           </div>
-                          <p className="text-xs text-[#B5C9BE] line-clamp-1">
+                          <p className="text-xs text-[#B5C9BE] leading-[1.5] line-clamp-1">
                             {reel.caption}
                           </p>
                         </div>
@@ -1617,7 +1636,7 @@ export const JourneysPage: React.FC = () => {
                             </span>
                           </div>
                           <div className="p-2">
-                            <div className="text-[11px] font-medium text-white leading-tight line-clamp-2">
+                            <div className="text-[11px] font-medium text-white leading-[1.42] line-clamp-2">
                               {reel.isSignature ? 'Cứ Đi Rồi Sẽ Đến' : reel.badge}
                             </div>
                           </div>
@@ -1637,7 +1656,7 @@ export const JourneysPage: React.FC = () => {
       {/* =================================================================== */}
       <section
         id="ket-noi-dong-hanh"
-        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-22 bg-[#0A3622] text-[#FAF9F5]"
+        className="scroll-mt-[112px] lg:scroll-mt-20 py-14 sm:py-24 bg-[#0A3622] text-[#FAF9F5]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
@@ -1886,18 +1905,19 @@ export const JourneysPage: React.FC = () => {
       </footer>
 
       {/* =================================================================== */}
-      {/* SMART SINGLE-CORNER CONCIERGE DOCK (HIDDEN ON HERO, CONTACT & MODALS) */}
+      {/* SMART SINGLE-CORNER CONCIERGE DOCK (HIDDEN ON HERO, CONTACT, SCROLL DOWN & MODALS) */}
       {/* =================================================================== */}
       <AiAdvisorWidget
         onOpenVideo={(video) => setActiveVideo(video)}
-        hidden={!showFloatingDock}
+        hidden={anyModalOpen}
+        minimizedOnScroll={!showFloatingDock || hiddenOnScroll}
       />
 
       <aside
         aria-label="Nhắn Zalo trực tiếp Khánh Vân"
-        className={`fixed bottom-[calc(4.05rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.65rem+env(safe-area-inset-bottom,0px))] right-3.5 sm:right-6 z-40 flex flex-col items-end pointer-events-auto select-none transition-all duration-300 ${
-          showFloatingDock
-            ? 'opacity-100 translate-y-0'
+        className={`fixed bottom-[calc(4.05rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.65rem+env(safe-area-inset-bottom,0px))] right-3.5 sm:right-6 z-40 flex flex-col items-end select-none transition-all duration-300 ease-out ${
+          showFloatingDock && !hiddenOnScroll
+            ? 'opacity-100 pointer-events-auto translate-y-0'
             : 'opacity-0 pointer-events-none translate-y-3'
         }`}
       >
@@ -2369,7 +2389,7 @@ export const JourneysPage: React.FC = () => {
                 navigateLightbox(delta < 0 ? 1 : -1);
               }
             }}
-            className="fixed inset-0 z-[60] bg-black/94 backdrop-blur-sm flex items-center justify-center p-3 sm:p-8"
+            className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-sm flex items-center justify-center p-3 sm:p-8"
           >
             <div
               onClick={(e) => e.stopPropagation()}

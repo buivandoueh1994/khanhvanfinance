@@ -258,10 +258,10 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({ onOpenChapter }) => {
         {/* Locked Single-Viewport 12-Col Grid: ZERO Layout Jump When Switching Pins or Tabs! */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
           {/* Left: Authentic Minimalist Eurasia & Pacific Cartography */}
-          <div className="lg:col-span-8 lg:h-[525px] bg-[#0A2C1D] border border-[#E8D3A6]/22 rounded-[6px] p-3.5 sm:p-5 flex flex-col justify-between relative overflow-hidden shadow-[0_24px_60px_-30px_rgba(0,0,0,0.6)]">
+          <div className="lg:col-span-8 lg:h-[525px] bg-[#0A2C1D] border border-[#E8D3A6]/20 rounded-[6px] p-3.5 sm:p-5 flex flex-col justify-between relative overflow-hidden shadow-[0_24px_60px_-30px_rgba(0,0,0,0.6)]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-[0.16em] text-[#A9C2B5] pb-2.5 border-b border-white/10 shrink-0">
               <span>{isZoomedVN ? 'Bản đồ Việt Nam, 2024–2026' : 'Lộ trình Á và Âu, 2019–2026'}</span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#E8D3A6]/12 text-[#E8D3A6] font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#E8D3A6]/15 text-[#E8D3A6] font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E8D3A6]" />
                 <span>{activePin.shortName}</span>
               </span>
@@ -516,7 +516,7 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({ onOpenChapter }) => {
                       className={`shrink-0 px-3 py-2 rounded-[3px] text-[11px] font-medium transition-all cursor-pointer border whitespace-nowrap ${
                         isSelected
                           ? 'bg-[#E8D3A6] text-[#072116] border-[#E8D3A6] font-semibold shadow-sm'
-                          : 'bg-white/[0.04] text-[#D0E0D8] border-white/14 hover:border-[#E8D3A6]/55 hover:text-white'
+                          : 'bg-white/[0.04] text-[#D0E0D8] border-white/15 hover:border-[#E8D3A6]/55 hover:text-white'
                       }`}
                     >
                       {pin.shortName} <span className="opacity-70">• {pin.stampYear}</span>
@@ -549,20 +549,20 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({ onOpenChapter }) => {
                 })}
                 <div className="absolute inset-0 z-20 bg-gradient-to-t from-[#051810]/90 via-[#051810]/30 to-transparent" />
 
-                <div className="absolute top-3 right-3 z-30 px-2.5 py-1.5 rounded-[3px] border border-[#E8D3A6]/80 bg-[#072116]/88 backdrop-blur-sm text-center">
-                  <div className="text-[9px] uppercase tracking-[0.2em] text-[#E8D3A6] font-bold leading-none">
+                <div className="absolute top-3 right-3 z-30 px-2.5 py-1.5 rounded-[3px] border border-[#E8D3A6]/80 bg-[#072116]/90 backdrop-blur-sm text-center">
+                  <div className="text-[9px] uppercase tracking-[0.2em] text-[#E8D3A6] font-bold leading-[1.3]">
                     {activePin.stampCode}
                   </div>
-                  <div className="text-[10px] text-white font-serif mt-0.5 leading-none">
+                  <div className="text-[10px] text-white font-serif mt-0.5 leading-[1.3]">
                     {activePin.stampYear}
                   </div>
                 </div>
 
                 <div className="absolute bottom-3 left-4 right-4 z-30 text-white">
-                  <div className="text-[9.5px] uppercase tracking-[0.18em] text-[#E8D3A6] font-semibold truncate">
+                  <div className="text-[9.5px] uppercase tracking-[0.18em] text-[#E8D3A6] font-semibold leading-[1.45] py-[1px] truncate">
                     {activeChapter.pillarLabel}
                   </div>
-                  <div className="font-serif text-lg sm:text-xl leading-snug mt-0.5 truncate">
+                  <div className="font-serif text-lg sm:text-xl leading-[1.42] py-[1px] mt-0.5 truncate">
                     {activeChapter.milestoneBadge}
                   </div>
                 </div>
@@ -570,12 +570,12 @@ export const JourneyMap: React.FC<JourneyMapProps> = ({ onOpenChapter }) => {
 
               {/* Strictly Fixed-Line Text Zone */}
               <div className="p-5 flex flex-col gap-2.5 flex-1 overflow-hidden">
-                <div className="flex items-center gap-1.5 text-xs text-[#008746] font-medium truncate shrink-0">
+                <div className="flex items-center gap-1.5 text-xs text-[#008746] font-medium leading-[1.45] truncate shrink-0">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{activeChapter.location}</span>
+                  <span className="truncate py-[1px]">{activeChapter.location}</span>
                 </div>
 
-                <h3 className="font-serif text-[19px] sm:text-[21px] text-[#181F1C] leading-[1.28] line-clamp-2">
+                <h3 className="font-serif text-[19px] sm:text-[21px] text-[#181F1C] leading-[1.38] py-[1px] line-clamp-2">
                   {activeChapter.title}
                 </h3>
 

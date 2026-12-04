@@ -38,6 +38,7 @@ import {
 import { VideoItem } from '../data/videos';
 import { AiAdvisorWidget } from './AiAdvisorWidget';
 import { trackEvent, trackLeadConversion } from '../utils/analytics';
+import { useScrollDirection } from '../utils/useScrollDirection';
 
 const ZALO_URL = 'https://zalo.me/0931579771';
 const FACEBOOK_URL = 'https://www.facebook.com/nguyen.t.van.9250?locale=vi_VN';
@@ -330,6 +331,11 @@ export const RegionalSystemPage: React.FC = () => {
   };
 
   const anyModalOpen = Boolean(selectedLeader || lightbox || activeVideo);
+  const { hiddenOnScroll, contactInView, suppressAutoHide } = useScrollDirection({
+    contactSectionId: 'ket-noi-vung',
+  });
+  const hideHeader = hiddenOnScroll && !mobileMenuOpen && !anyModalOpen;
+  const hideFloatingDock = anyModalOpen || hiddenOnScroll || contactInView;
 
   useEffect(() => {
     const ids = ['tam-voc', 'cau-truc-vung', 'doi-ngu-quan-ly', 'van-hoa-he-thong'];
@@ -358,7 +364,11 @@ export const RegionalSystemPage: React.FC = () => {
       {/* =================================================================== */}
       {/* STICKY EDITORIAL HEADER + MOBILE QUICK-JUMP CHAPTER STRIP */}
       {/* =================================================================== */}
-      <header className="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8]">
+      <header
+        className={`sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
+          hideHeader ? '-translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
         <div className="max-w-[1320px] w-full min-w-0 mx-auto px-4 sm:px-6 xl:px-10 h-[62px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
             <button
@@ -377,11 +387,11 @@ export const RegionalSystemPage: React.FC = () => {
               title="Về trang chủ Khánh Vân"
             >
               <span className="w-[3px] h-7 sm:h-8 bg-[#008746] rounded-full shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="font-serif text-[17px] sm:text-[20px] xl:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-none truncate">
+              <div className="flex flex-col min-w-0 py-0.5">
+                <span className="font-serif text-[17px] sm:text-[20px] xl:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-[1.32] pt-[1px] whitespace-nowrap">
                   KHÁNH VÂN
                 </span>
-                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.12em] xl:tracking-[0.18em] text-[#56605B] font-medium mt-1 truncate">
+                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.12em] xl:tracking-[0.18em] text-[#56605B] font-medium leading-[1.35] mt-0.5 whitespace-nowrap">
                   <span className="xl:hidden">Green Power Group</span>
                   <span className="hidden xl:inline">Green Power Group • Manulife</span>
                 </span>
@@ -401,6 +411,7 @@ export const RegionalSystemPage: React.FC = () => {
                   <a
                     key={sec.id}
                     href={`#${sec.id}`}
+                    onClick={() => suppressAutoHide()}
                     className={`relative py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] transition-colors ${
                       isActive
                         ? 'text-[#0A3622] font-semibold'
@@ -441,6 +452,7 @@ export const RegionalSystemPage: React.FC = () => {
           <div className="flex items-center shrink-0">
             <a
               href="#ket-noi-vung"
+              onClick={() => suppressAutoHide()}
               className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-2 bg-[#0A3622] hover:bg-[#008746] text-[#FAF9F5] text-[10.5px] xl:text-[11px] uppercase tracking-[0.12em] xl:tracking-[0.14em] font-semibold rounded-[3px] transition-colors whitespace-nowrap"
             >
               <span>Kết nối</span>
@@ -484,7 +496,10 @@ export const RegionalSystemPage: React.FC = () => {
                   <a
                     key={sec.id}
                     href={`#${sec.id}`}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
                     className="text-xs uppercase tracking-[0.16em] text-[#181F1C] py-2.5 min-h-[42px] flex items-center justify-between border-b border-[#E4E1D8]/60 last:border-b-0"
                   >
                     <span>{sec.label}</span>
@@ -508,6 +523,7 @@ export const RegionalSystemPage: React.FC = () => {
                 <a
                   key={sec.id}
                   href={`#${sec.id}`}
+                  onClick={() => suppressAutoHide()}
                   className={`shrink-0 px-2.5 py-1.5 rounded-[3px] border transition-colors whitespace-nowrap ${
                     isActive
                       ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] font-semibold'
@@ -1709,12 +1725,12 @@ export const RegionalSystemPage: React.FC = () => {
                               <span className="hidden sm:block text-[9.5px] uppercase tracking-[0.16em] text-[#56605B] font-semibold">
                                 Trước khi đến Manulife
                               </span>
-                              <p className="text-[11px] sm:text-xs font-medium text-[#181F1C] leading-snug line-clamp-2">
+                              <p className="text-[11px] sm:text-xs font-medium text-[#181F1C] leading-[1.45] line-clamp-2">
                                 {leader.priorBackgroundShort}
                               </p>
                             </div>
 
-                            <blockquote className="border-l-2 border-[#B8975A] pl-2.5 sm:pl-3 font-serif italic text-[12.5px] sm:text-[17px] text-[#0A3622] leading-snug line-clamp-2 sm:line-clamp-3">
+                            <blockquote className="border-l-2 border-[#B8975A] pl-2.5 sm:pl-3 font-serif italic text-[12.5px] sm:text-[17px] text-[#0A3622] leading-[1.48] line-clamp-2 sm:line-clamp-3">
                               “{leader.quote}”
                             </blockquote>
                           </div>
@@ -1809,22 +1825,22 @@ export const RegionalSystemPage: React.FC = () => {
 
                           <div className="p-3 sm:p-4 space-y-1.5 sm:space-y-2">
                             <div>
-                              <span className="sm:hidden text-[9px] uppercase tracking-[0.05em] text-[#008746] font-bold block truncate">
+                              <span className="sm:hidden text-[9px] uppercase tracking-[0.05em] text-[#008746] font-bold block leading-[1.45] py-[1px] truncate">
                                 {leader.tierKey === 'SUM'
                                   ? 'Trưởng Nhóm Cấp cao'
                                   : leader.tierKey === 'UM'
                                     ? 'Trưởng Nhóm'
                                     : 'Cố vấn Cấp cao'}
                               </span>
-                              <span className="hidden sm:block text-[10px] uppercase tracking-[0.12em] text-[#008746] font-bold truncate">
+                              <span className="hidden sm:block text-[10px] uppercase tracking-[0.12em] text-[#008746] font-bold leading-[1.45] py-[1px] truncate">
                                 {leader.roleTitle}
                               </span>
-                              <h4 className="font-serif text-[14.5px] sm:text-[17.5px] text-[#181F1C] group-hover:text-[#0A3622] font-semibold leading-snug line-clamp-2 mt-0.5">
+                              <h4 className="font-serif text-[14.5px] sm:text-[17.5px] text-[#181F1C] group-hover:text-[#0A3622] font-semibold leading-[1.42] py-[1px] line-clamp-2 mt-0.5">
                                 {leader.fullName}
                               </h4>
                             </div>
 
-                            <p className="text-[11px] sm:text-xs text-[#4A544F] font-normal leading-snug line-clamp-2">
+                            <p className="text-[11px] sm:text-xs text-[#4A544F] font-normal leading-[1.45] line-clamp-2">
                               {leader.priorBackgroundShort}
                             </p>
                           </div>
@@ -2334,12 +2350,15 @@ export const RegionalSystemPage: React.FC = () => {
       <AiAdvisorWidget
         onOpenVideo={(video) => setActiveVideo(video)}
         hidden={anyModalOpen}
+        minimizedOnScroll={hiddenOnScroll || contactInView}
       />
 
       <aside
         aria-label="Kênh kết nối trực tiếp Khánh Vân"
-        className={`fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-3.5 sm:left-6 z-40 flex flex-col gap-2.5 sm:gap-4 items-start pointer-events-auto select-none transition-all duration-300 ${
-          anyModalOpen ? 'opacity-0 pointer-events-none translate-y-4' : 'opacity-100 translate-y-0'
+        className={`fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-3.5 sm:left-6 z-40 flex flex-col gap-2.5 sm:gap-4 items-start select-none transition-all duration-300 ease-out ${
+          hideFloatingDock
+            ? 'opacity-0 pointer-events-none translate-y-4'
+            : 'opacity-100 pointer-events-auto translate-y-0'
         }`}
       >
         <div className="group relative flex items-center justify-start">
@@ -2372,7 +2391,7 @@ export const RegionalSystemPage: React.FC = () => {
             aria-label="Kết nối Facebook Khánh Vân"
             className="relative w-10 h-10 sm:w-[50px] sm:h-[50px] rounded-full flex items-center justify-center bg-gradient-to-br from-[#0D5C38] via-[#0A3622] to-[#062316] text-white shadow-[0_6px_20px_rgba(10,54,34,0.34)] hover:shadow-[0_10px_28px_rgba(0,135,70,0.48)] hover:-translate-y-0.5 active:scale-95 transition-all duration-300 border-2 border-white"
           >
-            <span className="manulife-halo-delayed absolute -inset-1 rounded-full bg-[#008746]/32 pointer-events-none" />
+            <span className="manulife-halo-delayed absolute -inset-1 rounded-full bg-[#008746]/30 pointer-events-none" />
             <MessengerBrandSvg className="w-5 h-5 sm:w-[25px] sm:h-[25px] text-white relative z-10" />
             <span className="absolute bottom-0 right-0 z-20 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-[#22C55E] border-2 border-white rounded-full" />
           </a>

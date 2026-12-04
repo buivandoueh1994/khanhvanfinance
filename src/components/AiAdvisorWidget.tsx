@@ -22,6 +22,7 @@ interface ChatMessage {
 interface AiAdvisorWidgetProps {
   onOpenVideo: (video: VideoItem) => void;
   hidden?: boolean;
+  minimizedOnScroll?: boolean;
 }
 
 const HOME_STARTER_QUESTIONS = [
@@ -48,6 +49,7 @@ const JOURNEYS_STARTER_QUESTIONS = [
 export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
   onOpenVideo,
   hidden = false,
+  minimizedOnScroll = false,
 }) => {
   const currentPath =
     typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
@@ -244,11 +246,17 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
     <>
       {/* FLOATING TRIGGER BUTTON (DEDICATED BOTTOM RIGHT) */}
       {!isOpen && (
-        <div className="fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-3.5 sm:right-6 z-40 flex flex-col items-end pointer-events-auto select-none">
+        <div
+          className={`fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-3.5 sm:right-6 z-40 flex flex-col items-end select-none transition-all duration-300 ease-out ${
+            minimizedOnScroll
+              ? 'opacity-0 translate-y-4 pointer-events-none'
+              : 'opacity-100 translate-y-0 pointer-events-auto'
+          }`}
+        >
           {/* Subtle executive status pill (hidden on /nhung-chuyen-di to keep editorial reading frames clean) */}
           {!isJourneysPage && (
             <div
-              className="hidden sm:flex mb-1.5 bg-[#FAF9F5]/90 backdrop-blur-md text-[#28322D] border border-[#00A758]/25 px-2.5 py-0.5 rounded-full shadow-[0_2px_8px_rgba(10,54,34,0.06)] text-[10px] font-normal items-center gap-1.5 transition-all hover:scale-102 cursor-pointer"
+              className="hidden sm:flex mb-1.5 bg-[#FAF9F5]/90 backdrop-blur-md text-[#28322D] border border-[#00A758]/25 px-2.5 py-0.5 rounded-full shadow-[0_2px_8px_rgba(10,54,34,0.06)] text-[10px] font-normal items-center gap-1.5 transition-all hover:scale-[1.02] cursor-pointer"
               onClick={() => {
                 setIsOpen(true);
                 trackEvent('chatbot_open', { trigger: 'status_pill' });
@@ -301,7 +309,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
             </div>
 
             <span
-              className={`font-serif text-[13px] sm:text-[14px] font-medium text-white/95 leading-none tracking-[0.02em] whitespace-nowrap ${
+              className={`font-serif text-[13px] sm:text-[14px] font-medium text-white/95 leading-[1.28] py-[1px] tracking-[0.02em] whitespace-nowrap ${
                 isJourneysPage ? 'hidden sm:inline' : ''
               }`}
             >
@@ -329,9 +337,9 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
             className="fixed inset-0 sm:inset-auto sm:bottom-6 sm:right-6 z-50 w-full sm:w-[410px] h-[100dvh] sm:h-[580px] sm:max-h-[85dvh] bg-[#FAF9F5] sm:border sm:border-[#DCD8CE] sm:rounded-[12px] shadow-[0_24px_60px_rgba(10,54,34,0.32)] flex flex-col overflow-hidden"
           >
             {/* HEADER */}
-            <div className="bg-[#0A3622] text-[#FAF9F5] px-4 pt-[max(0.875rem,env(safe-area-inset-top,0px))] pb-3.5 sm:pt-3.5 flex items-center justify-between shrink-0 border-b border-white/10 shadow-xs">
+            <div className="bg-[#0A3622] text-[#FAF9F5] px-4 pt-[max(0.875rem,env(safe-area-inset-top,0px))] pb-3.5 sm:pt-3.5 flex items-center justify-between shrink-0 border-b border-white/10 shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-[#6EE7B7]/80 shrink-0 bg-[#181F1C] shadow-xs">
+                <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-[#6EE7B7]/80 shrink-0 bg-[#181F1C] shadow-sm">
                   <img loading="lazy" decoding="async"
                     src="/images/avatar_khanh_van.jpg"
                     alt="Chuyên gia tài chính Khánh Vân"
@@ -341,7 +349,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h4 className="font-serif text-[16px] sm:text-[17px] font-medium text-white leading-none tracking-tight">
+                    <h4 className="font-serif text-[16px] sm:text-[17px] font-medium text-white leading-[1.28] tracking-tight">
                       Chat với Khánh Vân
                     </h4>
                     <Sparkles className="w-3.5 h-3.5 text-[#6EE7B7]" />
@@ -380,7 +388,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                     className={`flex flex-col ${isBot ? 'items-start' : 'items-end'}`}
                   >
                     <div
-                      className={`max-w-[88%] rounded-[8px] px-3.5 py-2.5 text-xs sm:text-[13px] leading-[1.65] whitespace-pre-line shadow-2xs ${
+                      className={`max-w-[88%] rounded-[8px] px-3.5 py-2.5 text-xs sm:text-[13px] leading-[1.65] whitespace-pre-line shadow-sm ${
                         isBot
                           ? 'bg-[#F2EFE9] text-[#181F1C] border border-[#E4E1D8]'
                           : 'bg-[#0A3622] text-[#FAF9F5]'
@@ -406,7 +414,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                               setIsOpen(false);
                               onOpenVideo(vid);
                             }}
-                            className="w-full text-left p-2 rounded-[6px] bg-white border border-[#DCD8CE] hover:border-[#008746] shadow-xs flex items-center gap-2.5 group transition-all"
+                            className="w-full text-left p-2 rounded-[6px] bg-white border border-[#DCD8CE] hover:border-[#008746] shadow-sm flex items-center gap-2.5 group transition-all"
                           >
                             <div className="w-10 h-12 rounded-[3px] overflow-hidden bg-black shrink-0 relative">
                               <img loading="lazy" decoding="async"
@@ -419,7 +427,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                               </div>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="font-sans font-semibold text-[11.5px] text-[#181F1C] group-hover:text-[#008746] line-clamp-2 leading-[1.35]">
+                              <p className="font-sans font-semibold text-[11.5px] text-[#181F1C] group-hover:text-[#008746] line-clamp-2 leading-[1.45]">
                                 {vid.title}
                               </p>
                               <span className="text-[10px] text-[#6A756F] block mt-0.5">
@@ -437,7 +445,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                         <button
                           type="button"
                           onClick={() => sendMessage(msg.suggestedQuestion!)}
-                          className="w-full text-left p-2.5 rounded-[8px] bg-white hover:bg-[#0A3622] text-[#0A3622] hover:text-[#FAF9F5] border border-[#00A758]/50 hover:border-[#0A3622] shadow-2xs hover:shadow-xs transition-all duration-200 flex items-center justify-between gap-2 group cursor-pointer active:scale-98"
+                          className="w-full text-left p-2.5 rounded-[8px] bg-white hover:bg-[#0A3622] text-[#0A3622] hover:text-[#FAF9F5] border border-[#00A758]/50 hover:border-[#0A3622] shadow-sm transition-all duration-200 flex items-center justify-between gap-2 group cursor-pointer active:scale-[0.98]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <Sparkles className="w-3.5 h-3.5 text-[#008746] group-hover:text-[#6EE7B7] shrink-0" />
@@ -465,9 +473,9 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                         key={q}
                         type="button"
                         onClick={() => sendMessage(q)}
-                        className="text-left text-xs px-3.5 py-2.5 rounded-[6px] bg-white hover:bg-[#0A3622]/[0.05] text-[#181F1C] border border-[#DCD8CE] hover:border-[#0A3622] transition-colors flex items-center justify-between gap-2 group shadow-2xs"
+                        className="text-left text-xs px-3.5 py-2.5 rounded-[6px] bg-white hover:bg-[#0A3622]/[0.05] text-[#181F1C] border border-[#DCD8CE] hover:border-[#0A3622] transition-colors flex items-center justify-between gap-2 group shadow-sm"
                       >
-                        <span className="line-clamp-1 font-medium">{q}</span>
+                        <span className="line-clamp-1 leading-[1.45] font-medium">{q}</span>
                         <Send className="w-3 h-3 text-[#008746] shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />
                       </button>
                     ))}
