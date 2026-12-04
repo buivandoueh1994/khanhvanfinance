@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -118,6 +118,9 @@ export const RegionalSystemPage: React.FC = () => {
   const [activeMobileOrgCode, setActiveMobileOrgCode] = useState<
     'HCM69' | 'SG168' | 'SG169' | 'MN111'
   >('HCM69');
+  const [isDesktopLg, setIsDesktopLg] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
+  );
   const [selectedLeaderId, setSelectedLeaderId] = useState<string | null>(null);
   const [activeModalPhotoIdx, setActiveModalPhotoIdx] = useState<number>(0);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
@@ -137,6 +140,15 @@ export const RegionalSystemPage: React.FC = () => {
   useEffect(() => {
     document.title = 'Green Power Group | Ban Điều Hành & Đội ngũ Quản lý';
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktopLg(e.matches);
+    setIsDesktopLg(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
   }, []);
 
   const tierCounts = useMemo(() => {
@@ -239,7 +251,7 @@ export const RegionalSystemPage: React.FC = () => {
     ];
   }, [selectedLeader]);
 
-  const openLeaderDossier = (leader: RegionalLeader) => {
+  const openLeaderDossier = useCallback((leader: RegionalLeader) => {
     setSelectedLeaderId(leader.id);
     setActiveModalPhotoIdx(0);
     trackEvent('view_leader_dossier', {
@@ -247,13 +259,16 @@ export const RegionalSystemPage: React.FC = () => {
       leader_name: leader.displayName,
       unit_code: leader.unitCode,
     });
-  };
+  }, []);
 
-  const openLeaderById = (id?: string) => {
-    if (!id) return;
-    const found = REGIONAL_LEADERS.find((l) => l.id === id);
-    if (found) openLeaderDossier(found);
-  };
+  const openLeaderById = useCallback(
+    (id?: string) => {
+      if (!id) return;
+      const found = REGIONAL_LEADERS.find((l) => l.id === id);
+      if (found) openLeaderDossier(found);
+    },
+    [openLeaderDossier]
+  );
 
   const navigateLeaderModal = (direction: -1 | 1) => {
     if (!selectedLeader) return;
@@ -293,20 +308,23 @@ export const RegionalSystemPage: React.FC = () => {
     };
   });
 
-  const handleSelectAreaHub = (code: string) => {
-    if (areaCounts[code]) {
-      setActiveTier('ALL');
-      setActiveIndustry('ALL');
-      setActiveArea(code);
-      setSearchQuery('');
-      const el = document.getElementById('doi-ngu-quan-ly');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const handleSelectAreaHub = useCallback(
+    (code: string) => {
+      if (areaCounts[code]) {
+        setActiveTier('ALL');
+        setActiveIndustry('ALL');
+        setActiveArea(code);
+        setSearchQuery('');
+        const el = document.getElementById('doi-ngu-quan-ly');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [areaCounts]
+  );
 
-  const handleSelectIndustry = (key: 'ALL' | IndustryCategoryKey) => {
+  const handleSelectIndustry = useCallback((key: 'ALL' | IndustryCategoryKey) => {
     setActiveIndustry((prev) => (prev === key && key !== 'ALL' ? 'ALL' : key));
-  };
+  }, []);
 
   const handleConnectFromLeader = (leader: RegionalLeader) => {
     setSelectedLeaderId(null);
@@ -323,12 +341,12 @@ export const RegionalSystemPage: React.FC = () => {
     }, 80);
   };
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     setActiveTier('ALL');
     setActiveArea('ALL');
     setActiveIndustry('ALL');
     setSearchQuery('');
-  };
+  }, []);
 
   const anyModalOpen = Boolean(selectedLeader || lightbox || activeVideo);
   const { hiddenOnScroll, contactInView, suppressAutoHide } = useScrollDirection({
@@ -337,19 +355,29 @@ export const RegionalSystemPage: React.FC = () => {
   const hideHeader = hiddenOnScroll && !mobileMenuOpen && !anyModalOpen;
   const hideFloatingDock = anyModalOpen || hiddenOnScroll || contactInView;
 
+  // Zero-reflow IntersectionObserver scroll-spy (eliminates synchronous getBoundingClientRect jank on scroll)
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
     const ids = ['tam-voc', 'cau-truc-vung', 'doi-ngu-quan-ly', 'van-hoa-he-thong'];
-    const onScroll = () => {
-      let current = 'tam-voc';
-      for (const id of ids) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 160) current = id;
-      }
-      setActiveSection(current);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const els = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (els.length === 0) return;
+
+    const spy = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-20% 0px -60% 0px', threshold: [0.05, 0.25, 0.5] }
+    );
+
+    els.forEach((el) => spy.observe(el));
+    return () => spy.disconnect();
   }, []);
 
   const REGIONAL_SECTIONS = [
@@ -359,192 +387,9 @@ export const RegionalSystemPage: React.FC = () => {
     { id: 'van-hoa-he-thong', label: 'Văn hóa' },
   ];
 
-  return (
-    <div className="min-h-screen w-full max-w-[100vw] [overflow-x:clip] bg-[#FAF9F5] text-[#181F1C] selection:bg-[#0A3622] selection:text-white">
-      {/* =================================================================== */}
-      {/* STICKY EDITORIAL HEADER + MOBILE QUICK-JUMP CHAPTER STRIP */}
-      {/* =================================================================== */}
-      <header
-        className={`sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
-          hideHeader ? '-translate-y-full pointer-events-none' : 'translate-y-0'
-        }`}
-      >
-        <div className="max-w-[1320px] w-full min-w-0 mx-auto px-4 sm:px-6 xl:px-10 h-[62px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-2 text-[#181F1C] min-w-[44px] min-h-[44px] flex items-center justify-center -ml-2 rounded-[3px] hover:bg-[#ECE9E0]/60 transition-colors cursor-pointer"
-              aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu chuyển trang'}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-
-            <a
-              href="/"
-              className="inline-flex items-center gap-2.5 sm:gap-3 group min-w-0"
-              title="Về trang chủ Khánh Vân"
-            >
-              <span className="w-[3px] h-7 sm:h-8 bg-[#008746] rounded-full shrink-0" />
-              <div className="flex flex-col min-w-0 py-0.5">
-                <span className="font-serif text-[17px] sm:text-[20px] xl:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-[1.32] pt-[1px] whitespace-nowrap">
-                  KHÁNH VÂN
-                </span>
-                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.12em] xl:tracking-[0.18em] text-[#56605B] font-medium leading-[1.35] mt-0.5 whitespace-nowrap">
-                  <span className="xl:hidden">Green Power Group</span>
-                  <span className="hidden xl:inline">Green Power Group • Manulife</span>
-                </span>
-              </div>
-            </a>
-          </div>
-
-          {/* Unified Minimalist Desktop Navigation: 4 Concise Sections | 2 Other Site Pages */}
-          <nav
-            aria-label="Điều hướng chính"
-            className="hidden lg:flex items-center gap-3.5 xl:gap-7"
-          >
-            <div className="flex items-center gap-3.5 xl:gap-6">
-              {REGIONAL_SECTIONS.map((sec) => {
-                const isActive = activeSection === sec.id;
-                return (
-                  <a
-                    key={sec.id}
-                    href={`#${sec.id}`}
-                    onClick={() => suppressAutoHide()}
-                    className={`relative py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] transition-colors ${
-                      isActive
-                        ? 'text-[#0A3622] font-semibold'
-                        : 'text-[#56605B] hover:text-[#0A3622] font-medium'
-                    }`}
-                  >
-                    <span>{sec.label}</span>
-                    <span
-                      className={`absolute left-0 right-0 bottom-0 h-[2px] bg-[#008746] rounded-full transition-transform duration-300 origin-left ${
-                        isActive ? 'scale-x-100' : 'scale-x-0'
-                      }`}
-                    />
-                  </a>
-                );
-              })}
-            </div>
-
-            <span aria-hidden="true" className="w-px h-3.5 bg-[#D4CFC4]" />
-
-            <div className="flex items-center gap-3.5 xl:gap-5">
-              <a
-                href="/"
-                className="py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] text-[#56605B] hover:text-[#0A3622] font-medium transition-colors"
-              >
-                Trang chủ
-              </a>
-              <a
-                href="/nhung-chuyen-di"
-                className="group inline-flex items-center gap-1.5 xl:gap-2 py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] text-[#181F1C] hover:text-[#008746] font-semibold transition-colors"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#B8975A] transition-transform duration-200 group-hover:scale-125 shrink-0" />
-                <span>Những chuyến đi</span>
-              </a>
-            </div>
-          </nav>
-
-          {/* Single Crisp Executive CTA */}
-          <div className="flex items-center shrink-0">
-            <a
-              href="#ket-noi-vung"
-              onClick={() => suppressAutoHide()}
-              className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-2 bg-[#0A3622] hover:bg-[#008746] text-[#FAF9F5] text-[10.5px] xl:text-[11px] uppercase tracking-[0.12em] xl:tracking-[0.14em] font-semibold rounded-[3px] transition-colors whitespace-nowrap"
-            >
-              <span>Kết nối</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </div>
-
-        {/* Mobile Site Switcher Drawer */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden bg-[#FAF9F5] border-t border-[#E4E1D8] overflow-hidden shadow-[0_18px_36px_-18px_rgba(10,54,34,0.22)]"
-            >
-              <div className="px-5 py-3 flex flex-col">
-                <a
-                  href="/"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-xs uppercase tracking-[0.18em] text-[#181F1C] font-medium py-2.5 min-h-[44px] flex items-center justify-between border-b border-[#E4E1D8]/70 active:text-[#008746] transition-colors"
-                >
-                  <span>Trang chủ Khánh Vân</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
-                </a>
-
-                <a
-                  href="/nhung-chuyen-di"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-xs uppercase tracking-[0.18em] text-[#181F1C] font-medium py-2.5 min-h-[44px] flex items-center justify-between border-b border-[#E4E1D8]/70 active:text-[#008746] transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#B8975A] shrink-0" />
-                    <span>Những Chuyến Đi</span>
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
-                </a>
-
-                {REGIONAL_SECTIONS.map((sec) => (
-                  <a
-                    key={sec.id}
-                    href={`#${sec.id}`}
-                    onClick={() => {
-                      suppressAutoHide();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="text-xs uppercase tracking-[0.16em] text-[#181F1C] py-2.5 min-h-[42px] flex items-center justify-between border-b border-[#E4E1D8]/60 last:border-b-0"
-                  >
-                    <span>{sec.label}</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
-                  </a>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Mobile Chapter Quick-Jump Bar */}
-        <nav
-          aria-label="Điều hướng nhanh các chương"
-          className="lg:hidden border-t border-[#ECE9E0] bg-[#FAF9F5]/95"
-        >
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4 py-2 text-[11px] font-medium text-[#4A544F]">
-            {REGIONAL_SECTIONS.map((sec) => {
-              const isActive = activeSection === sec.id;
-              return (
-                <a
-                  key={sec.id}
-                  href={`#${sec.id}`}
-                  onClick={() => suppressAutoHide()}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-[3px] border transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] font-semibold'
-                      : 'bg-white text-[#4A544F] border-[#E4E1D8]'
-                  }`}
-                >
-                  {sec.label}
-                </a>
-              );
-            })}
-            <a
-              href="/nhung-chuyen-di"
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] bg-[#FAF6EC] text-[#7C5D24] border border-[#B8975A]/35 font-semibold whitespace-nowrap"
-            >
-              <span>Những chuyến đi</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </a>
-          </div>
-        </nav>
-      </header>
-
+  const mainSectionsContent = useMemo(
+    () => (
+      <>
       {/* =================================================================== */}
       {/* CHƯƠNG 01: TỔNG QUAN TỔ CHỨC & BAN ĐIỀU HÀNH */}
       {/* =================================================================== */}
@@ -724,6 +569,7 @@ export const RegionalSystemPage: React.FC = () => {
               {/* =========================================================== */}
               {/* MOBILE & TABLET INTERACTIVE CONNECTED ORG TREE (< lg) */}
               {/* =========================================================== */}
+              {!isDesktopLg && (
               <div className="lg:hidden w-full flex flex-col items-center">
                 <div className="w-[2px] h-4 bg-[#CDB98C]" />
                 <div className="w-[78%] h-[2px] bg-[#CDB98C] relative">
@@ -807,8 +653,12 @@ export const RegionalSystemPage: React.FC = () => {
                         </div>
                       ) : (
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={activeMobileBranch.headAvatar}
                           alt={activeMobileBranch.headName}
+                          width={56}
+                          height={56}
                           className="w-14 h-14 rounded-full object-cover object-center border-2 border-[#B8975A] bg-[#EFECE5] shadow-sm shrink-0"
                         />
                       )}
@@ -859,8 +709,12 @@ export const RegionalSystemPage: React.FC = () => {
                                 <span className="w-3.5 h-[2px] bg-[#CDB98C] absolute -left-3.5 top-1/2 -translate-y-1/2" />
                                 {mgr.avatar && (
                                   <img
+                                    loading="lazy"
+                                    decoding="async"
                                     src={mgr.avatar}
                                     alt={mgr.name}
+                                    width={48}
+                                    height={48}
                                     className="w-12 h-12 rounded-full object-cover object-center border-[1.5px] border-[#C9B78B] bg-[#EFECE5] shadow-[0_2px_6px_rgba(10,54,34,0.08)] shrink-0"
                                   />
                                 )}
@@ -901,8 +755,12 @@ export const RegionalSystemPage: React.FC = () => {
                                           <span className="w-3.5 h-[2px] bg-[#D8C89E] absolute -left-3.5 top-1/2 -translate-y-1/2" />
                                           {child.avatar && (
                                             <img
+                                              loading="lazy"
+                                              decoding="async"
                                               src={child.avatar}
                                               alt={child.name}
+                                              width={40}
+                                              height={40}
                                               className="w-10 h-10 rounded-full object-cover object-center border-[1.5px] border-[#C9B78B] bg-[#EFECE5] shadow-sm shrink-0"
                                             />
                                           )}
@@ -940,8 +798,12 @@ export const RegionalSystemPage: React.FC = () => {
                                                   <span className="w-3 h-[2px] bg-[#E2DEC9] absolute -left-3 top-1/2 -translate-y-1/2" />
                                                   {grandchild.avatar && (
                                                     <img
+                                                      loading="lazy"
+                                                      decoding="async"
                                                       src={grandchild.avatar}
                                                       alt={grandchild.name}
+                                                      width={36}
+                                                      height={36}
                                                       className="w-9 h-9 rounded-full object-cover object-center border border-[#C9B78B] bg-[#EFECE5] shrink-0"
                                                     />
                                                   )}
@@ -1001,10 +863,12 @@ export const RegionalSystemPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* =========================================================== */}
               {/* DESKTOP 4-COLUMN TREE CONNECTOR LINES (lg+) */}
               {/* =========================================================== */}
+              {isDesktopLg && (
               <div className="hidden lg:flex flex-col items-center w-full">
                 <div className="w-[2px] h-7 bg-[#CDB98C]" />
                 <div className="w-[76%] h-[2px] bg-[#CDB98C] relative">
@@ -1020,9 +884,11 @@ export const RegionalSystemPage: React.FC = () => {
                   ))}
                 </div>
               </div>
+              )}
             </div>
 
             {/* Desktop 4 Connected Regional Branches */}
+            {isDesktopLg && (
             <div className="hidden lg:grid lg:grid-cols-4 gap-4 items-stretch">
               {REGIONAL_ORG_BRANCHES.map((branch) => {
                 const count = areaCounts[branch.code] || 0;
@@ -1061,8 +927,12 @@ export const RegionalSystemPage: React.FC = () => {
                           </div>
                         ) : (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={branch.headAvatar}
                             alt={branch.headName}
+                            width={62}
+                            height={62}
                             className="w-[62px] h-[62px] rounded-full object-cover object-center border-2 border-[#B8975A] bg-[#EFECE5] shadow-sm shrink-0"
                           />
                         )}
@@ -1106,8 +976,12 @@ export const RegionalSystemPage: React.FC = () => {
                                 >
                                   {mgr.avatar && (
                                     <img
+                                      loading="lazy"
+                                      decoding="async"
                                       src={mgr.avatar}
                                       alt={mgr.name}
+                                      width={52}
+                                      height={52}
                                       className="w-[52px] h-[52px] rounded-full object-cover object-center border-[1.5px] border-[#C9B78B] bg-[#EFECE5] shadow-[0_2px_8px_rgba(10,54,34,0.08)] shrink-0"
                                     />
                                   )}
@@ -1148,8 +1022,12 @@ export const RegionalSystemPage: React.FC = () => {
                                             <span className="w-3 h-[2px] bg-[#D8C89E] absolute -left-3 top-1/2 -translate-y-1/2" />
                                             {child.avatar && (
                                               <img
+                                                loading="lazy"
+                                                decoding="async"
                                                 src={child.avatar}
                                                 alt={child.name}
+                                                width={42}
+                                                height={42}
                                                 className="w-[42px] h-[42px] rounded-full object-cover object-center border-[1.5px] border-[#C9B78B] bg-[#EFECE5] shadow-sm shrink-0"
                                               />
                                             )}
@@ -1187,8 +1065,12 @@ export const RegionalSystemPage: React.FC = () => {
                                                     <span className="w-2.5 h-[2px] bg-[#E2DEC9] absolute -left-2.5 top-1/2 -translate-y-1/2" />
                                                     {grandchild.avatar && (
                                                       <img
+                                                        loading="lazy"
+                                                        decoding="async"
                                                         src={grandchild.avatar}
                                                         alt={grandchild.name}
+                                                        width={36}
+                                                        height={36}
                                                         className="w-[36px] h-[36px] rounded-full object-cover object-center border border-[#C9B78B] bg-[#EFECE5] shrink-0"
                                                       />
                                                     )}
@@ -1249,6 +1131,7 @@ export const RegionalSystemPage: React.FC = () => {
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* 2B. BAN GIÁM ĐỐC 4 KHU VỰC TRỰC THUỘC */}
@@ -1269,27 +1152,18 @@ export const RegionalSystemPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="flex sm:hidden items-center justify-between text-[11px] text-[#56605B] font-medium">
-                <span>4 khu vực trực thuộc Green Power Group</span>
-                <span className="text-[#008746] font-semibold inline-flex items-center gap-1">
-                  <span>Vuốt ngang</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
-              </div>
-
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3.5 sm:gap-4 -mx-4 px-4 sm:mx-0 sm:px-0 pb-2 sm:pb-0 no-scrollbar">
-                {REGIONAL_EXECUTIVE_HUBS.map((hub) => {
-                  const memberCount = areaCounts[hub.code] || 0;
-                  return (
-                    <div
-                      key={hub.code}
-                      className={`w-[84vw] max-w-[310px] sm:w-auto sm:max-w-none shrink-0 snap-center rounded-[4px] p-4 sm:p-5 border flex flex-col justify-between gap-4 sm:gap-5 transition-all ${
-                        hub.isCore
-                          ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] shadow-[0_20px_44px_-24px_rgba(10,54,34,0.6)]'
-                          : 'bg-white text-[#181F1C] border-[#DCD8CE] hover:border-[#0A3622]/55 shadow-[0_12px_30px_-24px_rgba(10,54,34,0.16)]'
-                      }`}
-                    >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {REGIONAL_EXECUTIVE_HUBS.map((hub) => {
+                const memberCount = areaCounts[hub.code] || 0;
+                return (
+                  <div
+                    key={hub.code}
+                    className={`w-full rounded-[4px] p-4 sm:p-5 border flex flex-col justify-between gap-4 sm:gap-5 transition-colors ${
+                      hub.isCore
+                        ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] shadow-[0_20px_44px_-24px_rgba(10,54,34,0.6)]'
+                        : 'bg-white text-[#181F1C] border-[#DCD8CE] hover:border-[#0A3622]/55 shadow-[0_12px_30px_-24px_rgba(10,54,34,0.16)]'
+                    }`}
+                  >
                       <div className="space-y-3.5 sm:space-y-4">
                         <div className="flex items-center justify-between gap-2">
                           <span
@@ -1327,21 +1201,33 @@ export const RegionalSystemPage: React.FC = () => {
                           {hub.coLeadPortrait ? (
                             <div className="flex -space-x-3 shrink-0">
                               <img
+                                loading="lazy"
+                                decoding="async"
                                 src={hub.leadPortrait}
                                 alt={hub.leadName}
+                                width={64}
+                                height={64}
                                 className="w-[58px] h-[58px] sm:w-16 sm:h-16 rounded-full object-cover object-center border-2 border-[#B8975A] bg-[#EFECE5] shadow-sm"
                               />
                               <img
+                                loading="lazy"
+                                decoding="async"
                                 src={hub.coLeadPortrait}
                                 alt={hub.coLeadName || ''}
                                 title={`${hub.coLeadName}, ${hub.coLeadRole}`}
+                                width={64}
+                                height={64}
                                 className="w-[58px] h-[58px] sm:w-16 sm:h-16 rounded-full object-cover object-center border-2 border-[#FAF9F5] bg-[#EFECE5] shadow-sm"
                               />
                             </div>
                           ) : (
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={hub.leadPortrait}
                               alt={hub.leadName}
+                              width={72}
+                              height={72}
                               className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full object-cover object-center border-2 border-[#B8975A] bg-[#EFECE5] shadow-[0_6px_16px_rgba(10,54,34,0.12)] shrink-0"
                             />
                           )}
@@ -1411,7 +1297,6 @@ export const RegionalSystemPage: React.FC = () => {
                     </div>
                   );
                 })}
-              </div>
             </div>
           </div>
         </div>
@@ -1466,7 +1351,7 @@ export const RegionalSystemPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar order-2 md:order-1">
+              <div className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar order-2 md:order-1">
                 <span className="text-[10px] sm:text-[10.5px] uppercase tracking-[0.14em] text-[#56605B] font-semibold inline-flex items-center gap-1 mr-0.5 shrink-0">
                   <MapPin className="w-3 h-3 text-[#008746]" />
                   <span>Khu vực:</span>
@@ -1496,7 +1381,7 @@ export const RegionalSystemPage: React.FC = () => {
             </div>
 
             {/* Row 2: Role Tier Horizontal Scroll Pills */}
-            <div className="pt-2.5 border-t border-[#ECE9E0] flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+            <div className="pt-2.5 border-t border-[#ECE9E0] flex items-center gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain no-scrollbar">
               {[
                 {
                   key: 'ALL' as const,
@@ -1557,7 +1442,7 @@ export const RegionalSystemPage: React.FC = () => {
                 <span>Nghề nghiệp trước khi đến Manulife:</span>
               </div>
 
-              <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible no-scrollbar">
+              <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain md:overflow-visible no-scrollbar">
                 <button
                   type="button"
                   onClick={() => handleSelectIndustry('ALL')}
@@ -2024,7 +1909,7 @@ export const RegionalSystemPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex md:grid md:grid-cols-12 overflow-x-auto md:overflow-visible snap-x snap-mandatory gap-3.5 sm:gap-6 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar">
+              <div className="flex md:grid md:grid-cols-12 overflow-x-auto overscroll-x-contain md:overflow-visible snap-x snap-proximity gap-3.5 sm:gap-6 -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0 no-scrollbar">
                 {REGIONAL_CULTURE_MOMENTS.map((item) => (
                   <figure
                     key={item.id}
@@ -2071,10 +1956,224 @@ export const RegionalSystemPage: React.FC = () => {
           </div>
         </div>
       </section>
+      </>
+    ),
+    [
+      activeMobileBranch,
+      activeMobileOrgCode,
+      isDesktopLg,
+      areaCounts,
+      tierCounts,
+      industryCounts,
+      activeArea,
+      activeTier,
+      activeIndustry,
+      searchQuery,
+      hasActiveFilter,
+      filteredLeaders,
+      seniorFiltered,
+      compactFiltered.length,
+      visibleCompactLeaders,
+      hiddenCompactCount,
+      showAllCompact,
+      openLeaderDossier,
+      openLeaderById,
+      handleSelectAreaHub,
+      handleSelectIndustry,
+      resetFilters,
+    ]
+  );
+
+  return (
+    <div className="min-h-screen w-full bg-[#FAF9F5] text-[#181F1C] selection:bg-[#0A3622] selection:text-white">
+      {/* =================================================================== */}
+      {/* STICKY EDITORIAL HEADER + MOBILE QUICK-JUMP CHAPTER STRIP */}
+      {/* =================================================================== */}
+      <header
+        className={`sticky top-0 z-40 bg-[#FAF9F5] lg:bg-[#FAF9F5]/95 lg:backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
+          hideHeader ? '-translate-y-full pointer-events-none' : 'translate-y-0'
+        }`}
+      >
+        <div className="max-w-[1320px] w-full min-w-0 mx-auto px-4 sm:px-6 xl:px-10 h-[62px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden p-2 text-[#181F1C] min-w-[44px] min-h-[44px] flex items-center justify-center -ml-2 rounded-[3px] hover:bg-[#ECE9E0]/60 transition-colors cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu chuyển trang'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+
+            <a
+              href="/"
+              className="inline-flex items-center gap-2.5 sm:gap-3 group min-w-0"
+              title="Về trang chủ Khánh Vân"
+            >
+              <span className="w-[3px] h-7 sm:h-8 bg-[#008746] rounded-full shrink-0" />
+              <div className="flex flex-col min-w-0 py-0.5">
+                <span className="font-serif text-[17px] sm:text-[20px] xl:text-[21px] tracking-[0.06em] text-[#181F1C] font-semibold leading-[1.32] pt-[1px] whitespace-nowrap">
+                  KHÁNH VÂN
+                </span>
+                <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.12em] xl:tracking-[0.18em] text-[#56605B] font-medium leading-[1.35] mt-0.5 whitespace-nowrap">
+                  <span className="xl:hidden">Green Power Group</span>
+                  <span className="hidden xl:inline">Green Power Group • Manulife</span>
+                </span>
+              </div>
+            </a>
+          </div>
+
+          {/* Unified Minimalist Desktop Navigation: 4 Concise Sections | 2 Other Site Pages */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden lg:flex items-center gap-3.5 xl:gap-7"
+          >
+            <div className="flex items-center gap-3.5 xl:gap-6">
+              {REGIONAL_SECTIONS.map((sec) => {
+                const isActive = activeSection === sec.id;
+                return (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    onClick={() => suppressAutoHide()}
+                    className={`relative py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] transition-colors ${
+                      isActive
+                        ? 'text-[#0A3622] font-semibold'
+                        : 'text-[#56605B] hover:text-[#0A3622] font-medium'
+                    }`}
+                  >
+                    <span>{sec.label}</span>
+                    <span
+                      className={`absolute left-0 right-0 bottom-0 h-[2px] bg-[#008746] rounded-full transition-transform duration-300 origin-left ${
+                        isActive ? 'scale-x-100' : 'scale-x-0'
+                      }`}
+                    />
+                  </a>
+                );
+              })}
+            </div>
+
+            <span aria-hidden="true" className="w-px h-3.5 bg-[#D4CFC4]" />
+
+            <div className="flex items-center gap-3.5 xl:gap-5">
+              <a
+                href="/"
+                className="py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] text-[#56605B] hover:text-[#0A3622] font-medium transition-colors"
+              >
+                Trang chủ
+              </a>
+              <a
+                href="/nhung-chuyen-di"
+                className="group inline-flex items-center gap-1.5 xl:gap-2 py-1.5 whitespace-nowrap text-[10.5px] xl:text-[11px] uppercase tracking-[0.11em] xl:tracking-[0.14em] text-[#181F1C] hover:text-[#008746] font-semibold transition-colors"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#B8975A] transition-transform duration-200 group-hover:scale-125 shrink-0" />
+                <span>Những chuyến đi</span>
+              </a>
+            </div>
+          </nav>
+
+          {/* Single Crisp Executive CTA */}
+          <div className="flex items-center shrink-0">
+            <a
+              href="#ket-noi-vung"
+              onClick={() => suppressAutoHide()}
+              className="inline-flex items-center gap-1.5 px-3 xl:px-4 py-2 bg-[#0A3622] hover:bg-[#008746] text-[#FAF9F5] text-[10.5px] xl:text-[11px] uppercase tracking-[0.12em] xl:tracking-[0.14em] font-semibold rounded-[3px] transition-colors whitespace-nowrap"
+            >
+              <span>Kết nối</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+
+        {/* Mobile Site Switcher Drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="lg:hidden bg-[#FAF9F5] border-t border-[#E4E1D8] overflow-hidden shadow-[0_18px_36px_-18px_rgba(10,54,34,0.22)]"
+            >
+              <div className="px-5 py-3 flex flex-col">
+                <a
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-xs uppercase tracking-[0.18em] text-[#181F1C] font-medium py-2.5 min-h-[44px] flex items-center justify-between border-b border-[#E4E1D8]/70 active:text-[#008746] transition-colors"
+                >
+                  <span>Trang chủ Khánh Vân</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
+                </a>
+
+                <a
+                  href="/nhung-chuyen-di"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-xs uppercase tracking-[0.18em] text-[#181F1C] font-medium py-2.5 min-h-[44px] flex items-center justify-between border-b border-[#E4E1D8]/70 active:text-[#008746] transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#B8975A] shrink-0" />
+                    <span>Những Chuyến Đi</span>
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
+                </a>
+
+                {REGIONAL_SECTIONS.map((sec) => (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    onClick={() => {
+                      suppressAutoHide();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="text-xs uppercase tracking-[0.16em] text-[#181F1C] py-2.5 min-h-[42px] flex items-center justify-between border-b border-[#E4E1D8]/60 last:border-b-0"
+                  >
+                    <span>{sec.label}</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[#858E89]" />
+                  </a>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Mobile Chapter Quick-Jump Bar */}
+        <nav
+          aria-label="Điều hướng nhanh các chương"
+          className="lg:hidden border-t border-[#ECE9E0] bg-[#FAF9F5]"
+        >
+          <div className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar px-4 py-2 text-[11px] font-medium text-[#4A544F]">
+            {REGIONAL_SECTIONS.map((sec) => {
+              const isActive = activeSection === sec.id;
+              return (
+                <a
+                  key={sec.id}
+                  href={`#${sec.id}`}
+                  onClick={() => suppressAutoHide()}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-[3px] border transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#0A3622] text-[#FAF9F5] border-[#0A3622] font-semibold'
+                      : 'bg-white text-[#4A544F] border-[#E4E1D8]'
+                  }`}
+                >
+                  {sec.label}
+                </a>
+              );
+            })}
+            <a
+              href="/nhung-chuyen-di"
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] bg-[#FAF6EC] text-[#7C5D24] border border-[#B8975A]/35 font-semibold whitespace-nowrap"
+            >
+              <span>Những chuyến đi</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </a>
+          </div>
+        </nav>
+      </header>
+
+      {mainSectionsContent}
 
       {/* =================================================================== */}
       {/* CHƯƠNG 05: ĐỐI THOẠI & KẾT NỐI TRỰC TIẾP CÙNG KHÁNH VÂN */}
-      {/* (Chỉ hiển thị duy nhất SĐT/Zalo & Facebook chính thức của chị Khánh Vân) */}
       {/* =================================================================== */}
       <section
         id="ket-noi-vung"

@@ -197,13 +197,13 @@ export const JourneysPage: React.FC = () => {
     };
   }, []);
 
-  // Gently keep active mobile nav tab visible inside horizontal sub-nav
+  // Gently keep active mobile nav tab visible inside horizontal sub-nav (instant scrollLeft avoids iOS Safari momentum cancellation)
   useEffect(() => {
     const tab = mobileNavRefs.current[activeSection];
     if (tab && tab.parentElement) {
       const parent = tab.parentElement;
       const targetLeft = tab.offsetLeft - parent.clientWidth / 2 + tab.clientWidth / 2;
-      parent.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+      parent.scrollLeft = Math.max(0, targetLeft);
     }
   }, [activeSection]);
 
@@ -412,12 +412,12 @@ export const JourneysPage: React.FC = () => {
     : [];
 
   return (
-    <div className="journeys-editorial min-h-screen w-full max-w-[100vw] [overflow-x:clip] bg-[#FAF9F5] text-[#181F1C] selection:bg-[#0A3622] selection:text-white">
+    <div className="journeys-editorial min-h-screen w-full bg-[#FAF9F5] text-[#181F1C] selection:bg-[#0A3622] selection:text-white">
       {/* =================================================================== */}
       {/* STICKY EDITORIAL HEADER + READING PROGRESS + SCROLL-SPY NAV */}
       {/* =================================================================== */}
       <header
-        className={`sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
+        className={`sticky top-0 z-40 bg-[#FAF9F5] lg:bg-[#FAF9F5]/95 lg:backdrop-blur-md border-b border-[#E4E1D8] transition-transform duration-300 ease-out will-change-transform ${
           hideHeader ? '-translate-y-full pointer-events-none' : 'translate-y-0'
         }`}
       >

@@ -4,10 +4,10 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     background-color: #FAF9F5;
     color: #181F1C;
     font-family: "Roboto", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -109,6 +109,15 @@
 
 .manulife-halo-delayed {
   animation: manulifeHaloBreath 3.2s cubic-bezier(0.4, 0, 0.6, 1) 1.6s infinite;
+}
+
+@media (max-width: 767px) {
+  /* Disable continuous GPU scale halo repaints on mobile touch screens for 120fps scroll fluidity */
+  .manulife-halo,
+  .manulife-halo-delayed {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 /* Roboto display hierarchy (matching crisp 500/700 weights across all headings) */

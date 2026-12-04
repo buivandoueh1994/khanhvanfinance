@@ -1207,22 +1207,29 @@ export function App() {
   });
   const [submitted, setSubmitted] = useState(false);
 
+  // Zero-reflow IntersectionObserver scroll-spy
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
     const trackedIds = ['cau-chuyen', 'thu-vien-video', 'goc-nhin'];
-    const handleScroll = () => {
-      let current = '';
-      for (const id of trackedIds) {
-        const el = document.getElementById(id);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          if (rect.top <= 160) current = id;
+    const els = trackedIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (els.length === 0) return;
+
+    const spy = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible.length > 0) {
+          setActiveSection(visible[0].target.id);
         }
-      }
-      setActiveSection(current);
-    };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+      },
+      { rootMargin: '-20% 0px -60% 0px', threshold: [0.05, 0.25, 0.5] }
+    );
+
+    els.forEach((el) => spy.observe(el));
+    return () => spy.disconnect();
   }, []);
 
   // Prevent background scroll when modal or mobile menu is open (Native App UX)
@@ -1519,7 +1526,7 @@ export function App() {
     <div className="min-h-screen bg-[#FAF9F5] text-[#181F1C]">
       {/* 1. MINIMALIST EDITORIAL HEADER */}
       <header
-        className={`fixed top-0 inset-x-0 transition-all duration-300 ease-out will-change-transform ${
+        className={`fixed top-0 inset-x-0 transition-[transform,opacity] duration-300 ease-out will-change-transform ${
           activeArticle || activeVideo || lightbox
             ? 'z-0 opacity-0 pointer-events-none'
             : hiddenOnScroll && !mobileMenuOpen
@@ -1527,7 +1534,7 @@ export function App() {
             : 'z-50 translate-y-0 opacity-100'
         } ${
           scrolled
-            ? 'bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E4E1D8] py-2.5 sm:py-3.5'
+            ? 'bg-[#FAF9F5] lg:bg-[#FAF9F5]/95 lg:backdrop-blur-md border-b border-[#E4E1D8] py-2.5 sm:py-3.5'
             : 'bg-[#FAF9F5] border-b border-[#E4E1D8]/60 py-2.5 sm:py-5'
         }`}
       >
