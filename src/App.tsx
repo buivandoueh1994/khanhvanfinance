@@ -1206,6 +1206,8 @@ export function App() {
     note: '',
   });
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmittingLead, setIsSubmittingLead] = useState(false);
+  const [leadSubmitError, setLeadSubmitError] = useState('');
 
   // Zero-reflow IntersectionObserver scroll-spy
   useEffect(() => {
@@ -3032,28 +3034,42 @@ export function App() {
                 </div>
               ) : (
                 <form
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    setSubmitted(true);
-                    trackLeadConversion({
-                      source: 'contact_form',
-                      topic: formData.topic,
-                      phone: formData.phone,
-                      textContext: `${formData.fullName} ${formData.topic} ${formData.note}`,
-                    });
-                    fetch('/api/lead', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        fullName: formData.fullName,
-                        phone: formData.phone,
-                        email: formData.email,
-                        topic: formData.topic,
-                        background: formData.background,
-                        note: formData.note,
+                    if (isSubmittingLead) return;
+                    setIsSubmittingLead(true);
+                    setLeadSubmitError('');
+                    try {
+                      const res = await fetch('/api/lead', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          fullName: formData.fullName,
+                          phone: formData.phone,
+                          email: formData.email,
+                          topic: formData.topic,
+                          background: formData.background,
+                          note: formData.note,
+                          source: 'contact_form',
+                        }),
+                      });
+                      if (!res.ok) {
+                        throw new Error('Lead submit failed');
+                      }
+                      trackLeadConversion({
                         source: 'contact_form',
-                      }),
-                    }).catch(() => {});
+                        topic: formData.topic,
+                        phone: formData.phone,
+                        textContext: `${formData.fullName} ${formData.topic} ${formData.note}`,
+                      });
+                      setSubmitted(true);
+                    } catch {
+                      setLeadSubmitError(
+                        'Kết nối mạng đang gián đoạn, bạn vui lòng bấm gửi lại hoặc nhắn trực tiếp qua Zalo 0931 579 771 giúp Vân nhé.'
+                      );
+                    } finally {
+                      setIsSubmittingLead(false);
+                    }
                   }}
                   className="space-y-8"
                 >
@@ -3158,11 +3174,17 @@ export function App() {
                   </div>
 
                   <div className="pt-2 space-y-3">
+                    {leadSubmitError && (
+                      <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-[3px] px-3.5 py-2.5">
+                        {leadSubmitError}
+                      </p>
+                    )}
                     <button
                       type="submit"
-                      className="px-10 py-4 bg-[#0A3622] hover:bg-[#008746] text-white text-[11px] uppercase tracking-[0.24em] transition-colors inline-flex items-center gap-3 min-h-[44px]"
+                      disabled={isSubmittingLead}
+                      className="px-10 py-4 bg-[#0A3622] hover:bg-[#008746] disabled:opacity-60 text-white text-[11px] uppercase tracking-[0.24em] transition-colors inline-flex items-center gap-3 min-h-[44px]"
                     >
-                      <span>Gửi lời nhắn</span>
+                      <span>{isSubmittingLead ? 'Đang gửi thông tin...' : 'Gửi lời nhắn'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <p className="text-[11px] text-[#858E89] font-light leading-relaxed flex items-center gap-1.5 pt-1">

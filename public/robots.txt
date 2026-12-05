@@ -6,11 +6,15 @@ Allow: /
 Disallow: /api/
 Disallow: /xem-truoc-vung-khanh-van
 Disallow: /ho-so-quan-ly
+Disallow: /ho-so-leader
+Disallow: /quan-ly-ho-so-leader
 
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /xem-truoc-vung-khanh-van
 Disallow: /ho-so-quan-ly
+Disallow: /ho-so-leader
+Disallow: /quan-ly-ho-so-leader
 
 Sitemap: https://www.khanhvanfinance.com/sitemap.xml

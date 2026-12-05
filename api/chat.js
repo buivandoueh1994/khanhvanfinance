@@ -67,15 +67,52 @@ const LEAD_CHAT_IDS = (process.env.TELEGRAM_LEAD_CHAT_IDS || '-5171790211')
   .map((s) => s.trim())
   .filter(Boolean);
 
-// Personal Telegram routing for test messages (so testing never disturbs Chị Vân in the shared group)
-const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '7603716054').trim();
-const PERSONAL_TEST_BOT_TOKEN =
-  (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim() ||
-  Buffer.from('b1phY2pFbkZMcVRYRVR2MlRXQi0wRm1XcG10VXhlTDlGQUE6MTU3MDEzODcyOQ==', 'base64')
-    .toString('utf8')
-    .split('')
-    .reverse()
-    .join('');
+// Personal Telegram routing for test messages (read strictly from Vercel Environment Variables)
+const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '').trim();
+const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim();
+
+// Short-window chat lead idempotency guard (prevents duplicate Telegram alerts if visitor sends phone twice within 2 min)
+const recentChatLeadsMemory = new Map();
+const CHAT_LEAD_DEDUPE_MS = 2 * 60 * 1000;
+
+async function isDuplicateChatLead(cleanPhone = '') {
+  if (!cleanPhone) return false;
+  const now = Date.now();
+  const prev = recentChatLeadsMemory.get(cleanPhone);
+  if (prev && now - prev < CHAT_LEAD_DEDUPE_MS) {
+    return true;
+  }
+  if (SUPABASE_KEY) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    try {
+      const sinceIso = new Date(now - CHAT_LEAD_DEDUPE_MS).toISOString();
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/web_leads?phone=eq.${encodeURIComponent(cleanPhone)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=1`,
+        {
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+          signal: controller.signal,
+        }
+      );
+      if (res.ok) {
+        const rows = await res.json().catch(() => []);
+        if (Array.isArray(rows) && rows.length > 0) {
+          recentChatLeadsMemory.set(cleanPhone, now);
+          return true;
+        }
+      }
+    } catch {
+      // Non-fatal: proceed to send lead
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  recentChatLeadsMemory.set(cleanPhone, now);
+  return false;
+}
 
 const TEST_PHONES = new Set([
   '0931212321',
@@ -1020,16 +1057,19 @@ export default async function handler(req, res) {
         'Chào bạn! Vân rất vui được kết nối cùng bạn. Bạn đang muốn tìm hiểu về cơ chế Hợp đồng Bảo hiểm, Thẻ sức khỏe, Quỹ tích sản cho con hay Lộ trình sự nghiệp tại Manulife? Hãy nhắn cho Vân nhé!';
       const suggestedQ = 'Tôi muốn tìm hiểu gói bảo hiểm phù hợp cho gia đình';
 
-      // Ensure even initial greetings are logged in Project Chị Vân's web_chat_logs table
-      logToChiVanChatLogs({
-        sessionId,
-        visitorName,
-        visitorPhone,
-        cleanMsg,
-        botReply: greetingReply,
-        matchedVideoCodes: [],
-        pageUrl,
-      }).catch(() => {});
+      // Ensure initial greetings finish writing before Vercel freezes Serverless execution
+      await Promise.race([
+        logToChiVanChatLogs({
+          sessionId,
+          visitorName,
+          visitorPhone,
+          cleanMsg,
+          botReply: greetingReply,
+          matchedVideoCodes: [],
+          pageUrl,
+        }),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
 
       return res.status(200).json({
         reply: greetingReply,
@@ -1042,15 +1082,18 @@ export default async function handler(req, res) {
     // 1.5. Check if user typed a phone number (valid 10-digit VN phone vs mistyped phone number)
     const phoneAnalysis = analyzePhoneNumber(cleanMsg);
     if (phoneAnalysis.invalidPhoneReply) {
-      logToChiVanChatLogs({
-        sessionId,
-        visitorName,
-        visitorPhone: null,
-        cleanMsg,
-        botReply: phoneAnalysis.invalidPhoneReply,
-        matchedVideoCodes: [],
-        pageUrl,
-      }).catch(() => {});
+      await Promise.race([
+        logToChiVanChatLogs({
+          sessionId,
+          visitorName,
+          visitorPhone: null,
+          cleanMsg,
+          botReply: phoneAnalysis.invalidPhoneReply,
+          matchedVideoCodes: [],
+          pageUrl,
+        }),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
 
       return res.status(200).json({
         reply: phoneAnalysis.invalidPhoneReply,
@@ -1224,68 +1267,73 @@ export default async function handler(req, res) {
       });
       isTestLeadFlag = testLead;
 
-      const leadSummary = await summaryPromise;
-      const safeSummary = leadSummary
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      const skipDuplicateRealLead =
+        !testLead && (await isDuplicateChatLead(detectedPhone));
 
-      const safePhone = String(detectedPhone)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      const safeVisitorName = String(visitorName || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      if (!skipDuplicateRealLead) {
+        const leadSummary = await summaryPromise;
+        const safeSummary = leadSummary
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
 
-      const headerTitle = testLead
-        ? `🧪 <b>[TEST CHATBOT - CHỈ GỬI RIÊNG CHO ANDY]</b>`
-        : `🎯 <b>CÓ LEAD SĐT MỚI TỪ WEB KHÁNH VÂN!</b>`;
+        const safePhone = String(detectedPhone)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        const safeVisitorName = String(visitorName || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
 
-      const tgText =
-        `${headerTitle}\n` +
-        `━━━━━━━━━━━━━━━━━━━━\n` +
-        `📞 <b>SĐT / Zalo:</b> <code>${safePhone}</code>\n` +
-        (safeVisitorName ? `👤 <b>Họ tên:</b> ${safeVisitorName}\n` : '') +
-        `⏰ <b>Thời gian:</b> ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n` +
-        `📋 <b>Tóm tắt chi tiết nhu cầu khách hàng:</b>\n` +
-        `${safeSummary}`;
+        const headerTitle = testLead
+          ? `🧪 <b>[TEST CHATBOT - CHỈ GỬI RIÊNG CHO ANDY]</b>`
+          : `🎯 <b>CÓ LEAD SĐT MỚI TỪ WEB KHÁNH VÂN!</b>`;
 
-      sideEffectTasks.push(sendTelegramNotification(tgText, testLead));
+        const tgText =
+          `${headerTitle}\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `📞 <b>SĐT / Zalo:</b> <code>${safePhone}</code>\n` +
+          (safeVisitorName ? `👤 <b>Họ tên:</b> ${safeVisitorName}\n` : '') +
+          `⏰ <b>Thời gian:</b> ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\n\n` +
+          `📋 <b>Tóm tắt chi tiết nhu cầu khách hàng:</b>\n` +
+          `${safeSummary}`;
 
-      // Also save real leads cleanly into web_leads table (skip test leads so Chị Vân's DB stays clean)
-      if (!testLead) {
-        const fullConvLower = [
-          ...history.map((h) => h?.content || ''),
-          cleanMsg,
-          pageUrl,
-        ]
-          .join(' ')
-          .toLowerCase();
-        const inferredTopic = /(gtf|chuyển ngành|chuyển nghề|tuyển dụng|lộ trình quản lý|green-power|vung-khanh-van)/i.test(
-          fullConvLower
-        )
-          ? 'Đối thoại Sự nghiệp & Quản lý GTF (Chatbot)'
-          : /(doanh nghiệp|công ty mua|tổ chức|key person)/i.test(fullConvLower)
-            ? 'Tư vấn Bảo hiểm Doanh nghiệp (Chatbot)'
-            : 'Tư vấn giải pháp tài chính qua Chatbot';
+        sideEffectTasks.push(sendTelegramNotification(tgText, testLead));
 
-        sideEffectTasks.push(
-          saveLeadFromChatToChiVanDb({
-            sessionId,
-            fullName: visitorName,
-            phone: detectedPhone,
-            topic: inferredTopic,
-            note: safeSummary,
-            source: 'chatbot',
-            telegramNotified: true,
-          }),
-          pushAgencyLeadTelemetry({
-            source: 'chatbot',
-            leadName: visitorName || 'Khách Chatbot',
-          })
-        );
+        // Also save real leads cleanly into web_leads table (skip test leads so Chị Vân's DB stays clean)
+        if (!testLead) {
+          const fullConvLower = [
+            ...history.map((h) => h?.content || ''),
+            cleanMsg,
+            pageUrl,
+          ]
+            .join(' ')
+            .toLowerCase();
+          const inferredTopic = /(gtf|chuyển ngành|chuyển nghề|tuyển dụng|lộ trình quản lý|green-power|vung-khanh-van)/i.test(
+            fullConvLower
+          )
+            ? 'Đối thoại Sự nghiệp & Quản lý GTF (Chatbot)'
+            : /(doanh nghiệp|công ty mua|tổ chức|key person)/i.test(fullConvLower)
+              ? 'Tư vấn Bảo hiểm Doanh nghiệp (Chatbot)'
+              : 'Tư vấn giải pháp tài chính qua Chatbot';
+
+          sideEffectTasks.push(
+            saveLeadFromChatToChiVanDb({
+              sessionId,
+              fullName: visitorName,
+              phone: detectedPhone,
+              topic: inferredTopic,
+              note: safeSummary,
+              source: 'chatbot',
+              telegramNotified: true,
+            }),
+            pushAgencyLeadTelemetry({
+              source: 'chatbot',
+              leadName: visitorName || 'Khách Chatbot',
+            })
+          );
+        }
       }
     }
 

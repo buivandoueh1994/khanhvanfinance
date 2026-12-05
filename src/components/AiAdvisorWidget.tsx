@@ -506,6 +506,14 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === 'Enter' &&
+                    (e.nativeEvent.isComposing || e.keyCode === 229)
+                  ) {
+                    e.preventDefault();
+                  }
+                }}
                 onFocus={() => {
                   setTimeout(() => {
                     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

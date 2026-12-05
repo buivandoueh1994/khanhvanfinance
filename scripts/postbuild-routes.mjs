@@ -63,7 +63,7 @@ for (const page of pages) {
 const previewHtml = baseWithoutHeroPreload
   .replace(
     /<title>[\s\S]*?<\/title>/,
-    '<title>Green Power Group | Ban Điều Hành & Đội ngũ Quản lý</title>\n    <meta name="robots" content="noindex, nofollow" />'
+    '<title>Green Power Group | Ban Điều Hành & Đội ngũ Quản lý</title>'
   )
   .replace(
     /<link\s+rel="canonical"[^>]*>/,
@@ -107,7 +107,7 @@ fs.writeFileSync(path.join(distDir, 'xem-truoc-vung-khanh-van.html'), previewHtm
 const journeysHtml = baseWithoutHeroPreload
   .replace(
     /<title>[\s\S]*?<\/title>/,
-    '<title>Khánh Vân &amp; Những Chuyến Đi | Dấu ấn M-Star, Đội ngũ &amp; Tổ ấm</title>\n    <meta name="robots" content="noindex, nofollow" />'
+    '<title>Khánh Vân &amp; Những Chuyến Đi | Dấu ấn M-Star, Đội ngũ &amp; Tổ ấm</title>'
   )
   .replace(
     /<link\s+rel="canonical"[^>]*>/,

@@ -258,7 +258,7 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm theo tình huống, ví dụ: rút tiền sau 10 năm, thẻ sức khỏe..."
-                  className="w-full pl-10 pr-9 py-2.5 sm:py-3 bg-[#FAF9F5] border border-[#DCD8CE] focus:border-[#0A3622] rounded-[3px] text-xs sm:text-sm text-[#181F1C] placeholder:text-[#858E89] focus:outline-none transition-colors"
+                  className="w-full pl-10 pr-9 py-2.5 sm:py-3 bg-[#FAF9F5] border border-[#DCD8CE] focus:border-[#0A3622] rounded-[3px] text-[16px] sm:text-sm text-[#181F1C] placeholder:text-[#858E89] focus:outline-none transition-colors"
                 />
                 {searchQuery && (
                   <button

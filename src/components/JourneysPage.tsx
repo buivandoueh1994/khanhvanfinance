@@ -208,6 +208,8 @@ export const JourneysPage: React.FC = () => {
   }, [activeSection]);
 
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmittingLead, setIsSubmittingLead] = useState(false);
+  const [leadSubmitError, setLeadSubmitError] = useState('');
   const [formData, setFormData] = useState({
     fullName: '',
     phone: '',
@@ -1744,27 +1746,41 @@ export const JourneysPage: React.FC = () => {
                 </div>
               ) : (
                 <form
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    setSubmitted(true);
-                    trackLeadConversion({
-                      source: 'contact_form',
-                      topic: formData.topic,
-                      phone: formData.phone,
-                      textContext: `[Trang Những Chuyến Đi] ${formData.fullName} ${formData.topic} ${formData.note}`,
-                    });
-                    fetch('/api/lead', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        fullName: formData.fullName,
-                        phone: formData.phone,
-                        email: formData.email,
-                        topic: formData.topic,
-                        note: `[Từ trang Những Chuyến Đi] ${formData.note}`.trim(),
+                    if (isSubmittingLead) return;
+                    setIsSubmittingLead(true);
+                    setLeadSubmitError('');
+                    try {
+                      const res = await fetch('/api/lead', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          fullName: formData.fullName,
+                          phone: formData.phone,
+                          email: formData.email,
+                          topic: formData.topic,
+                          note: `[Từ trang Những Chuyến Đi] ${formData.note}`.trim(),
+                          source: 'contact_form',
+                        }),
+                      });
+                      if (!res.ok) {
+                        throw new Error('Lead submit failed');
+                      }
+                      trackLeadConversion({
                         source: 'contact_form',
-                      }),
-                    }).catch(() => {});
+                        topic: formData.topic,
+                        phone: formData.phone,
+                        textContext: `[Trang Những Chuyến Đi] ${formData.fullName} ${formData.topic} ${formData.note}`,
+                      });
+                      setSubmitted(true);
+                    } catch {
+                      setLeadSubmitError(
+                        'Kết nối mạng đang gián đoạn, bạn vui lòng bấm gửi lại hoặc nhắn Zalo 0931 579 771 giúp Vân nhé.'
+                      );
+                    } finally {
+                      setIsSubmittingLead(false);
+                    }
                   }}
                   className="space-y-4 sm:space-y-5"
                 >
@@ -1849,11 +1865,18 @@ export const JourneysPage: React.FC = () => {
                     />
                   </div>
 
+                  {leadSubmitError && (
+                    <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-[2px] px-3 py-2">
+                      {leadSubmitError}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="w-full py-3.5 px-6 bg-[#0A3622] hover:bg-[#008746] text-[#FAF9F5] text-xs uppercase tracking-[0.18em] font-bold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    disabled={isSubmittingLead}
+                    className="w-full py-3.5 px-6 bg-[#0A3622] hover:bg-[#008746] disabled:opacity-60 text-[#FAF9F5] text-xs uppercase tracking-[0.18em] font-bold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <span>Gửi lời nhắn</span>
+                    <span>{isSubmittingLead ? 'Đang gửi thông tin...' : 'Gửi lời nhắn'}</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </form>

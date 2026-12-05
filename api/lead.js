@@ -13,15 +13,56 @@ const LEAD_CHAT_IDS = (process.env.TELEGRAM_LEAD_CHAT_IDS || '-5171790211')
   .map((s) => s.trim())
   .filter(Boolean);
 
-// Personal Telegram routing for test messages (so testing never disturbs Chị Vân in the shared group)
-const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '7603716054').trim();
-const PERSONAL_TEST_BOT_TOKEN =
-  (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim() ||
-  Buffer.from('b1phY2pFbkZMcVRYRVR2MlRXQi0wRm1XcG10VXhlTDlGQUE6MTU3MDEzODcyOQ==', 'base64')
-    .toString('utf8')
-    .split('')
-    .reverse()
-    .join('');
+// Personal Telegram routing for test messages (read strictly from Vercel Environment Variables)
+const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '').trim();
+const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim();
+
+// Short-window idempotency guard (prevents duplicate Telegram & DB rows on double-submit within 2 minutes)
+const recentLeadsMemory = new Map();
+const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
+
+async function isDuplicateLeadSubmission(rawPhone = '', source = '') {
+  const digits = String(rawPhone).replace(/\D/g, '').replace(/^84/, '0');
+  if (digits.length < 9) return false;
+  const memKey = `${digits}:${source}`;
+  const now = Date.now();
+  const prevTs = recentLeadsMemory.get(memKey);
+  if (prevTs && now - prevTs < DEDUPE_WINDOW_MS) {
+    return true;
+  }
+
+  if (SUPABASE_KEY) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    try {
+      const sinceIso = new Date(now - DEDUPE_WINDOW_MS).toISOString();
+      const checkRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/web_leads?phone=eq.${encodeURIComponent(rawPhone.trim())}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=1`,
+        {
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+          signal: controller.signal,
+        }
+      );
+      if (checkRes.ok) {
+        const rows = await checkRes.json().catch(() => []);
+        if (Array.isArray(rows) && rows.length > 0) {
+          recentLeadsMemory.set(memKey, now);
+          return true;
+        }
+      }
+    } catch {
+      // Non-fatal: fall through and allow lead delivery
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  recentLeadsMemory.set(memKey, now);
+  return false;
+}
 
 const TEST_PHONES = new Set([
   '0931212321',
@@ -192,6 +233,15 @@ export default async function handler(req, res) {
       topic,
       note,
     });
+
+    if (!testLead && (await isDuplicateLeadSubmission(phone, source))) {
+      return res.status(200).json({
+        ok: true,
+        deduplicated: true,
+        telegramNotified: true,
+        testMode: false,
+      });
+    }
 
     // 1. Send Telegram Alert (Test leads -> Andy's personal Telegram only; Real leads -> Group Lead Web Chị Vân)
     const headerTitle = testLead

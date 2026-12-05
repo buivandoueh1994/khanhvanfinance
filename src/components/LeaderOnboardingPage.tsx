@@ -302,27 +302,51 @@ const LeaderPreviewCard: React.FC<{ profile: LeaderProfileData }> = ({ profile }
   );
 };
 
+const ADMIN_SESSION_STORAGE_KEY = 'kv_leader_admin_session_key';
+
 // ============================================================================
-// ADMIN OVERVIEW DASHBOARD (/ho-so-quan-ly?xem=kv-hcm69)
+// ADMIN OVERVIEW DASHBOARD (/quan-ly-ho-so-leader)
 // ============================================================================
 const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) => {
-  const [adminKey, setAdminKey] = useState(initialKey || 'kv-hcm69');
+  const [adminKey, setAdminKey] = useState(() => {
+    if (initialKey) return initialKey;
+    try {
+      return sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [authenticated, setAuthenticated] = useState(false);
   const [profiles, setProfiles] = useState<LeaderProfileData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(adminKey));
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedJson, setCopiedJson] = useState(false);
 
   const fetchList = async (keyToUse: string) => {
+    const trimmedKey = keyToUse.trim();
+    if (!trimmedKey) {
+      setAuthenticated(false);
+      setLoading(false);
+      setError('Vui lòng nhập mã quản trị nội bộ để xem danh sách hồ sơ.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
       const res = await fetch(
-        `/api/leader-profile?action=list&key=${encodeURIComponent(keyToUse)}`
+        `/api/leader-profile?action=list&key=${encodeURIComponent(trimmedKey)}`
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        setAuthenticated(false);
         throw new Error(data.error || 'Không thể tải danh sách hồ sơ.');
+      }
+      setAuthenticated(true);
+      try {
+        sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, trimmedKey);
+      } catch {
+        // ignore storage restrictions
       }
       setProfiles(data.profiles || []);
     } catch (err: any) {
@@ -333,7 +357,9 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
   };
 
   useEffect(() => {
-    fetchList(adminKey);
+    if (adminKey) {
+      fetchList(adminKey);
+    }
   }, []);
 
   const filtered = profiles.filter((p) => {
@@ -407,7 +433,7 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm tên, mã khu vực, SĐT..."
-                className="pl-9 pr-3 py-2 text-xs bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622] w-56"
+                className="pl-9 pr-3 py-2 text-[16px] sm:text-xs bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622] w-56"
               />
             </div>
             {profiles.length > 0 && (
@@ -432,26 +458,34 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
           </div>
         </div>
 
-        {error && (
-          <div className="p-5 bg-white border border-red-200 rounded-[4px] space-y-3">
-            <p className="text-sm text-red-700">{error}</p>
+        {(!authenticated || error) && !loading && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchList(adminKey);
+            }}
+            className="p-5 sm:p-6 bg-white border border-[#DCD8CE] rounded-[4px] space-y-3 max-w-md"
+          >
+            <p className="text-sm font-medium text-[#181F1C]">
+              Xác thực quyền truy cập bảng tổng hợp nội bộ
+            </p>
+            {error && <p className="text-xs text-red-700">{error}</p>}
             <div className="flex items-center gap-2">
               <input
-                type="text"
+                type="password"
                 value={adminKey}
                 onChange={(e) => setAdminKey(e.target.value)}
-                placeholder="Nhập mã quản trị..."
-                className="px-3 py-2 text-xs border border-[#DCD8CE] rounded-[2px]"
+                placeholder="Nhập mã quản trị nội bộ..."
+                className="flex-1 px-3 py-2.5 text-[16px] sm:text-xs border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
               />
               <button
-                type="button"
-                onClick={() => fetchList(adminKey)}
-                className="px-4 py-2 text-xs bg-[#0A3622] text-white rounded-[2px]"
+                type="submit"
+                className="px-4 py-2.5 text-xs bg-[#0A3622] hover:bg-[#008746] text-white rounded-[2px] font-medium shrink-0"
               >
                 Xác nhận
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {loading ? (
@@ -575,7 +609,7 @@ export const LeaderOnboardingPage: React.FC = () => {
         initialKey={
           adminViewParam && adminViewParam !== 'tong-hop'
             ? adminViewParam
-            : 'kv-hcm69'
+            : ''
         }
       />
     );
@@ -1055,7 +1089,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                     value={lookupPhone}
                     onChange={(e) => setLookupPhone(e.target.value)}
                     placeholder="Nhập số điện thoại bạn đã dùng khi gửi..."
-                    className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
+                    className="flex-1 px-3.5 py-2.5 text-[16px] sm:text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
                   />
                   <button
                     type="button"
@@ -1105,7 +1139,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.displayName}
                   onChange={(e) => updateField('displayName', e.target.value)}
                   placeholder="VD: Vũ Kim Ngân / Trương Thị Huyền Trang / Đào Minh Phương..."
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
                 <p className="text-[11px] text-[#858E89]">
                   Tên ngắn gọn hoặc tên đầy đủ mà khách hàng và đội ngũ thường gọi bạn.
@@ -1121,7 +1155,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.fullName}
                   onChange={(e) => updateField('fullName', e.target.value)}
                   placeholder="VD: Vũ Thị Ngân (không bắt buộc)"
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
               </div>
 
@@ -1135,7 +1169,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
                   placeholder="VD: 0909 123 456"
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
                 <p className="text-[11px] text-[#858E89]">
                   Dùng làm mã định danh để bạn có thể tự cập nhật lại hồ sơ bất cứ lúc nào.
@@ -1149,7 +1183,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 <select
                   value={selectedRoleCode}
                   onChange={(e) => handleRoleSelect(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 >
                   {ROLE_OPTIONS.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -1174,7 +1208,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                     updateField('roleTitle', e.target.value);
                   }}
                   placeholder="VD: Quản lý Kinh doanh / Chuyên viên Tư vấn Tài chính Cấp cao..."
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
               </div>
             )}
@@ -1189,7 +1223,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.unitCode}
                   onChange={(e) => updateField('unitCode', e.target.value)}
                   placeholder="VD: HCM69, MN111, SG168, SG169..."
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-[11px] text-[#858E89]">Chọn nhanh:</span>
@@ -1219,7 +1253,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.directLeader}
                   onChange={(e) => updateField('directLeader', e.target.value)}
                   placeholder="VD: Chị Khánh Vân / Chị Diễm Ly / Chị Trân Phan..."
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
                 <p className="text-[11px] text-[#858E89]">
                   Giúp ban biên tập xếp chính xác vị trí nhánh trên sơ đồ tổ chức vùng.
@@ -1398,7 +1432,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                   value={form.joinedYear}
                   onChange={(e) => updateField('joinedYear', e.target.value)}
                   placeholder="VD: 2020"
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
               </div>
 
@@ -1413,7 +1447,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                     updateField('experienceSummary', e.target.value)
                   }
                   placeholder="VD: 10 năm kinh nghiệm Ngân hàng, Tài chính"
-                  className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
                 />
               </div>
             </div>
@@ -1427,7 +1461,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 value={form.priorBackground}
                 onChange={(e) => updateField('priorBackground', e.target.value)}
                 placeholder="VD: Nguyên chuyên viên Quan hệ khách hàng doanh nghiệp tại Vietcombank / Kế toán trưởng / Kinh doanh riêng..."
-                className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
               />
               <p className="text-[11px] text-[#858E89]">
                 Chi tiết này giúp khách hàng và ứng viên thấy được sự đa dạng và chiều sâu trải nghiệm của đội ngũ.
@@ -1473,7 +1507,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 value={form.strengthsNote}
                 onChange={(e) => updateField('strengthsNote', e.target.value)}
                 placeholder="VD: 3 năm liên tiếp MDRT (2023–2025), dẫn dắt phòng kinh doanh 35 nhân sự..."
-                className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
               />
             </div>
           </section>
@@ -1510,7 +1544,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 value={form.story}
                 onChange={(e) => updateField('story', e.target.value)}
                 placeholder="Chia sẻ câu chuyện của bạn bằng giọng văn tự nhiên nhất (khoảng 3–6 câu)..."
-                className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622] leading-relaxed"
+                className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622] leading-relaxed"
               />
             </div>
 
@@ -1523,7 +1557,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 value={form.quote}
                 onChange={(e) => updateField('quote', e.target.value)}
                 placeholder="VD: Tư vấn bằng sự minh bạch, đồng hành bằng trọn chữ Tâm."
-                className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
               />
               <p className="text-[11px] text-[#858E89]">
                 Câu nói ngắn này sẽ được trích dẫn in nghiêng trang trọng ngay trên thẻ hồ sơ của bạn.
@@ -1539,7 +1573,7 @@ export const LeaderOnboardingPage: React.FC = () => {
                 value={form.facebookUrl}
                 onChange={(e) => updateField('facebookUrl', e.target.value)}
                 placeholder="VD: https://www.facebook.com/..."
-                className="w-full px-3.5 py-3 text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
               />
             </div>
           </section>

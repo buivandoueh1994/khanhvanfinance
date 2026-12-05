@@ -9,17 +9,29 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://paaphwfpoiiowmthxtlp.s
 const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 const PORTRAIT_BUCKET = 'leader-portraits';
 const SUBMISSION_BUCKET = 'leader-submissions';
-const ADMIN_VIEW_KEY = (process.env.LEADER_ADMIN_KEY || 'kv-hcm69').trim();
+const ADMIN_VIEW_KEY = (process.env.LEADER_ADMIN_KEY || '').trim();
 
 // Internal Telegram notification to Andy's chat (never disturbs customer lead group -5171790211)
-const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '7603716054').trim();
-const PERSONAL_TEST_BOT_TOKEN =
-  (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim() ||
-  Buffer.from('b1phY2pFbkZMcVRYRVR2MlRXQi0wRm1XcG10VXhlTDlGQUE6MTU3MDEzODcyOQ==', 'base64')
-    .toString('utf8')
-    .split('')
-    .reverse()
-    .join('');
+const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '').trim();
+const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim();
+
+// Lightweight per-instance IP rate limiter against phone-lookup enumeration & upload spam
+const rateBuckets = new Map();
+function checkRateLimit(req, bucketName, maxPerMinute = 15) {
+  const ip =
+    String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim() || 'unknown';
+  const now = Date.now();
+  const key = `${bucketName}:${ip}`;
+  const entry = rateBuckets.get(key);
+  if (!entry || now - entry.windowStart > 60_000) {
+    rateBuckets.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= maxPerMinute;
+}
 
 function normalizePhone(raw = '') {
   let digits = String(raw).replace(/\D/g, '');
@@ -173,6 +185,12 @@ export default async function handler(req, res) {
       }
 
       if (action === 'lookup') {
+        if (!checkRateLimit(req, 'lookup', 15)) {
+          return res.status(429).json({
+            ok: false,
+            error: 'Bạn thao tác hơi nhanh, vui lòng đợi 1 phút rồi thử lại nhé.',
+          });
+        }
         const cleanPhone = normalizePhone(req.query?.phone || '');
         if (cleanPhone.length < 9 || cleanPhone.length > 12) {
           return res.status(400).json({
@@ -189,11 +207,17 @@ export default async function handler(req, res) {
       }
 
       if (action === 'list') {
+        if (!checkRateLimit(req, 'admin-list', 20)) {
+          return res.status(429).json({
+            ok: false,
+            error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau 1 phút.',
+          });
+        }
         const key = String(req.query?.key || '').trim();
-        if (key !== ADMIN_VIEW_KEY) {
+        if (!ADMIN_VIEW_KEY || !key || key !== ADMIN_VIEW_KEY) {
           return res.status(403).json({
             ok: false,
-            error: 'Mã truy cập trang tổng hợp không đúng.',
+            error: 'Vui lòng nhập đúng mã quản trị nội bộ để xem danh sách hồ sơ.',
           });
         }
 
@@ -288,6 +312,12 @@ export default async function handler(req, res) {
       const action = String(body.action || '');
 
       if (action === 'sign-upload') {
+        if (!checkRateLimit(req, 'sign-upload', 15)) {
+          return res.status(429).json({
+            ok: false,
+            error: 'Bạn tải ảnh quá nhanh, vui lòng đợi ít giây rồi thử lại nhé.',
+          });
+        }
         const rawName = String(body.fileName || 'portrait.jpg');
         const contentType = String(body.contentType || 'image/jpeg').toLowerCase();
         const kind = body.kind === 'extra' ? 'gallery' : 'portraits';
@@ -451,7 +481,9 @@ export default async function handler(req, res) {
           (storyPreview ? `📖 <b>Câu chuyện:</b> ${escapeHtml(storyPreview)}\n` : '') +
           `🖼 <b>Ảnh chân dung HD:</b> <a href="${escapeHtml(portraitUrl)}">Mở xem ảnh gốc</a>` +
           (extraPhotos.length ? ` (+${extraPhotos.length} ảnh phụ)` : '') +
-          `\n📋 <b>Trang tổng hợp:</b> https://www.khanhvanfinance.com/ho-so-quan-ly?xem=${ADMIN_VIEW_KEY}`;
+          (ADMIN_VIEW_KEY
+            ? `\n📋 <b>Trang tổng hợp:</b> https://www.khanhvanfinance.com/quan-ly-ho-so-leader?xem=${encodeURIComponent(ADMIN_VIEW_KEY)}`
+            : '');
 
         await sendInternalTelegram(tgMsg);
 
