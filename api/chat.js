@@ -8,6 +8,33 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://paaphwfpoiiowmthxtlp.s
 // All secrets are read from Vercel Environment Variables only (never hardcode keys in this public repo)
 const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 
+// Per-IP chat rate limiter (max 24 messages per 60s per IP to prevent AI wallet drain)
+const chatIpBuckets = new Map();
+function checkChatIpRateLimit(req, maxPerMinute = 24) {
+  const ip =
+    String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim() || 'unknown';
+  const now = Date.now();
+  const entry = chatIpBuckets.get(ip);
+  if (!entry || now - entry.windowStart > 60_000) {
+    chatIpBuckets.set(ip, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= maxPerMinute;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Log directly into Project Chị Vân's dedicated web_chat_logs table (https://paaphwfpoiiowmthxtlp.supabase.co)
 async function logToChiVanChatLogs({
   sessionId = '',
@@ -20,23 +47,27 @@ async function logToChiVanChatLogs({
 }) {
   if (!SUPABASE_KEY) return false;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/web_chat_logs`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
+    const res = await fetchWithTimeout(
+      `${SUPABASE_URL}/rest/v1/web_chat_logs`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          session_id: sessionId || 'anon',
+          visitor_name: visitorName || null,
+          visitor_phone: visitorPhone || null,
+          user_message: cleanMsg,
+          bot_reply: botReply,
+          matched_videos: matchedVideoCodes || [],
+          page_url: pageUrl || 'https://www.khanhvanfinance.com/',
+        }),
       },
-      body: JSON.stringify({
-        session_id: sessionId || 'anon',
-        visitor_name: visitorName || null,
-        visitor_phone: visitorPhone || null,
-        user_message: cleanMsg,
-        bot_reply: botReply,
-        matched_videos: matchedVideoCodes || [],
-        page_url: pageUrl || 'https://www.khanhvanfinance.com/',
-      }),
-    });
+      5000
+    );
     return res.ok;
   } catch (err) {
     console.error('Error inserting into web_chat_logs (Chi Van DB):', err.message);
@@ -104,8 +135,8 @@ async function isDuplicateChatLead(cleanPhone = '') {
           return true;
         }
       }
-    } catch {
-      // Non-fatal: proceed to send lead
+    } catch (dupErr) {
+      console.warn('Chat lead dedupe check skipped:', dupErr?.message);
     } finally {
       clearTimeout(timer);
     }
@@ -160,14 +191,15 @@ async function getKnowledgeAngles() {
   }
   if (!SUPABASE_KEY) return [];
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `${SUPABASE_URL}/rest/v1/knowledge_angles?select=id,angle_code,source_type,source_name,category,hook_title,core_insight,soft_sell_prompt&order=id.asc`,
       {
         headers: {
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
         },
-      }
+      },
+      5000
     );
     if (res.ok) {
       cachedAngles = await res.json();
@@ -510,7 +542,7 @@ function buildGeminiContents(history = [], cleanMsg = '') {
 
   for (const h of history.slice(-10)) {
     if (!h || !h.content) continue;
-    const text = String(h.content).trim();
+    const text = String(h.content).trim().slice(0, 800);
     if (!text) continue;
     // Skip static widget greeting or old canned fallback strings so they don't pollute context
     if (
@@ -977,7 +1009,8 @@ async function pushAgencyLeadTelemetry({ source = 'chatbot', leadName = '' }) {
       signal: controller.signal,
     });
     return res.ok;
-  } catch {
+  } catch (telErr) {
+    console.warn('Chat agency telemetry skipped:', telErr?.message);
     return false;
   } finally {
     clearTimeout(timer);
@@ -996,23 +1029,27 @@ async function saveLeadFromChatToChiVanDb({
 }) {
   if (!SUPABASE_KEY || !phone) return false;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/web_leads`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
+    const res = await fetchWithTimeout(
+      `${SUPABASE_URL}/rest/v1/web_leads`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          session_id: sessionId || null,
+          full_name: fullName || 'Khách Chatbot',
+          phone,
+          topic,
+          note: note || null,
+          source,
+          telegram_notified: telegramNotified,
+        }),
       },
-      body: JSON.stringify({
-        session_id: sessionId || null,
-        full_name: fullName || 'Khách Chatbot',
-        phone,
-        topic,
-        note: note || null,
-        source,
-        telegram_notified: telegramNotified,
-      }),
-    });
+      6000
+    );
     return res.ok;
   } catch (err) {
     console.error('Error inserting lead from chat into web_leads:', err.message);
@@ -1034,6 +1071,17 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (!checkChatIpRateLimit(req)) {
+      return res.status(429).json({
+        error: 'Rate limit exceeded',
+        reply:
+          'Dạ bạn đang nhắn hơi nhanh, vui lòng đợi vài giây rồi gửi tiếp hoặc nhắn trực tiếp Zalo 0931 579 771 giúp Vân nhé!',
+        matchedVideos: [],
+        suggestedQuestion: null,
+        detectedPhone: null,
+      });
+    }
+
     const {
       sessionId = 'anon-session',
       message = '',
@@ -1045,7 +1093,13 @@ export default async function handler(req, res) {
       testMode = false,
     } = req.body || {};
 
-    const cleanMsg = String(message).trim();
+    const cleanMsg = String(message).trim().slice(0, 1200);
+    const safeHistory = Array.isArray(history) ? history.slice(-12) : [];
+    const safeSessionId = String(sessionId || 'anon-session').trim().slice(0, 120);
+    const safeVisitorNameStr = String(visitorName || '').trim().slice(0, 120);
+    const safeVisitorPhoneStr = String(visitorPhone || '').trim().slice(0, 30);
+    const safePageUrl = String(pageUrl || 'https://www.khanhvanfinance.com/').trim().slice(0, 300);
+
     if (!cleanMsg) {
       return res.status(400).json({ error: 'Empty message' });
     }
@@ -1060,13 +1114,13 @@ export default async function handler(req, res) {
       // Ensure initial greetings finish writing before Vercel freezes Serverless execution
       await Promise.race([
         logToChiVanChatLogs({
-          sessionId,
-          visitorName,
-          visitorPhone,
+          sessionId: safeSessionId,
+          visitorName: safeVisitorNameStr,
+          visitorPhone: safeVisitorPhoneStr,
           cleanMsg,
           botReply: greetingReply,
           matchedVideoCodes: [],
-          pageUrl,
+          pageUrl: safePageUrl,
         }),
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]);
@@ -1084,13 +1138,13 @@ export default async function handler(req, res) {
     if (phoneAnalysis.invalidPhoneReply) {
       await Promise.race([
         logToChiVanChatLogs({
-          sessionId,
-          visitorName,
+          sessionId: safeSessionId,
+          visitorName: safeVisitorNameStr,
           visitorPhone: null,
           cleanMsg,
           botReply: phoneAnalysis.invalidPhoneReply,
           matchedVideoCodes: [],
-          pageUrl,
+          pageUrl: safePageUrl,
         }),
         new Promise((resolve) => setTimeout(resolve, 1500)),
       ]);
@@ -1105,7 +1159,7 @@ export default async function handler(req, res) {
 
     // 2. Match relevant knowledge angles from local memory (0ms)
     const allAngles = await getKnowledgeAngles();
-    const matchedScored = retrieveRelevantAngles(cleanMsg, history, allAngles, 4);
+    const matchedScored = retrieveRelevantAngles(cleanMsg, safeHistory, allAngles, 4);
     const matchedAngles = matchedScored.map((s) => s.item);
 
     // Only attach video cards when there is a high-confidence topic match (score >= 35)
@@ -1124,15 +1178,15 @@ export default async function handler(req, res) {
       }));
 
     // 3. Build System Prompt + Clean Alternating Multi-turn History
-    const systemPrompt = buildSystemPrompt(matchedAngles, pageUrl);
-    const contents = buildGeminiContents(history, cleanMsg);
+    const systemPrompt = buildSystemPrompt(matchedAngles, safePageUrl);
+    const contents = buildGeminiContents(safeHistory, cleanMsg);
 
     // Check if the user typed a valid 10-digit Vietnamese phone number inside their chat message
-    const detectedPhone = phoneAnalysis.validPhone || visitorPhone || null;
+    const detectedPhone = phoneAnalysis.validPhone || safeVisitorPhoneStr || null;
 
     // Start generating AI Lead Summary in parallel if phone number is detected (adds 0ms extra wait!)
     const summaryPromise = detectedPhone
-      ? generateLeadSummary(history, cleanMsg, detectedPhone)
+      ? generateLeadSummary(safeHistory, cleanMsg, detectedPhone)
       : Promise.resolve('');
 
     let botReply = '';
@@ -1235,7 +1289,7 @@ export default async function handler(req, res) {
     botReply = cleanReplyText(botReply);
 
     // 6. Compute smart contextual suggested follow-up question
-    const suggestedQuestion = getSmartSuggestedQuestion(cleanMsg, history, botReply, detectedPhone);
+    const suggestedQuestion = getSmartSuggestedQuestion(cleanMsg, safeHistory, botReply, detectedPhone);
 
     // 7. Save chat log to Project Chị Vân's web_chat_logs & Telegram Lead Alert in parallel
     const sideEffectTasks = [];
@@ -1243,13 +1297,13 @@ export default async function handler(req, res) {
     // Always log directly to Project Chị Vân's web_chat_logs table
     sideEffectTasks.push(
       logToChiVanChatLogs({
-        sessionId,
-        visitorName,
-        visitorPhone: detectedPhone || visitorPhone,
+        sessionId: safeSessionId,
+        visitorName: safeVisitorNameStr,
+        visitorPhone: detectedPhone || safeVisitorPhoneStr,
         cleanMsg,
         botReply,
         matchedVideoCodes,
-        pageUrl,
+        pageUrl: safePageUrl,
       })
     );
 
@@ -1259,11 +1313,11 @@ export default async function handler(req, res) {
       const testLead = isTestChatLead({
         isTest,
         testMode,
-        sessionId,
-        visitorName,
+        sessionId: safeSessionId,
+        visitorName: safeVisitorNameStr,
         phone: detectedPhone,
         message: cleanMsg,
-        history,
+        history: safeHistory,
       });
       isTestLeadFlag = testLead;
 
@@ -1281,7 +1335,7 @@ export default async function handler(req, res) {
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');
-        const safeVisitorName = String(visitorName || '')
+        const safeVisitorName = String(safeVisitorNameStr || '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');
@@ -1299,14 +1353,14 @@ export default async function handler(req, res) {
           `📋 <b>Tóm tắt chi tiết nhu cầu khách hàng:</b>\n` +
           `${safeSummary}`;
 
-        sideEffectTasks.push(sendTelegramNotification(tgText, testLead));
+        const telegramNotified = await sendTelegramNotification(tgText, testLead);
 
         // Also save real leads cleanly into web_leads table (skip test leads so Chị Vân's DB stays clean)
         if (!testLead) {
           const fullConvLower = [
-            ...history.map((h) => h?.content || ''),
+            ...safeHistory.map((h) => String(h?.content || '').slice(0, 800)),
             cleanMsg,
-            pageUrl,
+            safePageUrl,
           ]
             .join(' ')
             .toLowerCase();
@@ -1320,17 +1374,17 @@ export default async function handler(req, res) {
 
           sideEffectTasks.push(
             saveLeadFromChatToChiVanDb({
-              sessionId,
-              fullName: visitorName,
+              sessionId: safeSessionId,
+              fullName: safeVisitorNameStr,
               phone: detectedPhone,
               topic: inferredTopic,
               note: safeSummary,
               source: 'chatbot',
-              telegramNotified: true,
+              telegramNotified,
             }),
             pushAgencyLeadTelemetry({
               source: 'chatbot',
-              leadName: visitorName || 'Khách Chatbot',
+              leadName: safeVisitorNameStr || 'Khách Chatbot',
             })
           );
         }

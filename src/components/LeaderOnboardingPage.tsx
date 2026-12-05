@@ -654,8 +654,11 @@ export const LeaderOnboardingPage: React.FC = () => {
   // Lookup existing profile state
   const [showLookup, setShowLookup] = useState(false);
   const [lookupPhone, setLookupPhone] = useState('');
+  const [lookupPin, setLookupPin] = useState('');
+  const [lookupUnit, setLookupUnit] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMessage, setLookupMessage] = useState('');
+  const [editPin, setEditPin] = useState('');
 
   // Upload states
   const [uploadingPortrait, setUploadingPortrait] = useState(false);
@@ -719,9 +722,14 @@ export const LeaderOnboardingPage: React.FC = () => {
     setLookupLoading(true);
     setLookupMessage('');
     try {
-      const res = await fetch(
-        `/api/leader-profile?action=lookup&phone=${encodeURIComponent(lookupPhone.trim())}`
-      );
+      const qs = new URLSearchParams({
+        action: 'lookup',
+        phone: lookupPhone.trim(),
+      });
+      if (lookupPin.trim()) qs.set('pin', lookupPin.trim());
+      if (lookupUnit.trim()) qs.set('unitCode', lookupUnit.trim());
+
+      const res = await fetch(`/api/leader-profile?${qs.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         setLookupMessage(data.error || 'Không thể tra cứu lúc này.');
@@ -762,9 +770,14 @@ export const LeaderOnboardingPage: React.FC = () => {
         portraitUrl: p.portraitUrl || '',
         extraPhotos: Array.isArray(p.extraPhotos) ? p.extraPhotos : [],
       });
+      if (lookupPin.trim()) {
+        setEditPin(lookupPin.trim());
+      }
       setLocalPortraitPreview(p.portraitUrl || '');
       setLookupMessage(
-        `Đã tải lại hồ sơ của ${p.displayName}! Bạn có thể chỉnh sửa hoặc đổi ảnh mới, rồi bấm “Hoàn tất và gửi hồ sơ” nhé.`
+        data.legacyNeedsNewPin
+          ? `Đã tải lại hồ sơ của ${p.displayName}! Bạn nhớ đặt thêm Mã PIN bảo mật (4–6 số) ở mục 01 trước khi bấm lưu nhé.`
+          : `Đã tải lại hồ sơ của ${p.displayName}! Bạn có thể chỉnh sửa hoặc đổi ảnh mới, rồi bấm “Hoàn tất và gửi hồ sơ” nhé.`
       );
     } catch {
       setLookupMessage('Lỗi kết nối mạng khi tra cứu hồ sơ.');
@@ -880,6 +893,13 @@ export const LeaderOnboardingPage: React.FC = () => {
       );
       return;
     }
+    const cleanPin = editPin.trim();
+    if (cleanPin.length < 4 || cleanPin.length > 8) {
+      setErrorMsg(
+        'Bạn vui lòng nhập Mã PIN bảo mật cá nhân (4–8 ký tự, VD: 4 chữ số) ở mục 01 nhé.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -894,6 +914,7 @@ export const LeaderOnboardingPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'submit',
+          editPin: cleanPin,
           profile: payloadProfile,
         }),
       });
@@ -1082,29 +1103,48 @@ export const LeaderOnboardingPage: React.FC = () => {
             </div>
 
             {showLookup && (
-              <div className="mt-3 pt-3 border-t border-[#DCD8CE] space-y-2">
-                <div className="flex flex-col sm:flex-row gap-2">
+              <div className="mt-3 pt-3 border-t border-[#DCD8CE] space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                   <input
                     type="tel"
                     value={lookupPhone}
                     onChange={(e) => setLookupPhone(e.target.value)}
-                    placeholder="Nhập số điện thoại bạn đã dùng khi gửi..."
-                    className="flex-1 px-3.5 py-2.5 text-[16px] sm:text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
+                    placeholder="Số điện thoại đã gửi..."
+                    className="sm:col-span-4 px-3.5 py-2.5 text-[16px] sm:text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
+                  />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={lookupPin}
+                    onChange={(e) => setLookupPin(e.target.value)}
+                    placeholder="Mã PIN (nếu đã đặt)"
+                    className="sm:col-span-3 px-3.5 py-2.5 text-[16px] sm:text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
+                  />
+                  <input
+                    type="text"
+                    value={lookupUnit}
+                    onChange={(e) => setLookupUnit(e.target.value)}
+                    placeholder="Hoặc Mã KV (HCM69...)"
+                    className="sm:col-span-3 px-3.5 py-2.5 text-[16px] sm:text-sm bg-white border border-[#DCD8CE] rounded-[2px] focus:outline-none focus:border-[#0A3622]"
                   />
                   <button
                     type="button"
                     onClick={handleLookupExisting}
                     disabled={lookupLoading}
-                    className="px-4 py-2.5 bg-[#0A3622] text-white text-xs uppercase tracking-[0.14em] font-medium rounded-[2px] hover:bg-[#008746] disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+                    className="sm:col-span-2 px-3 py-2.5 bg-[#0A3622] text-white text-xs uppercase tracking-[0.12em] font-medium rounded-[2px] hover:bg-[#008746] disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
                   >
                     {lookupLoading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <UserCheck className="w-4 h-4" />
                     )}
-                    <span>Tải lại hồ sơ</span>
+                    <span>Tải lại</span>
                   </button>
                 </div>
+                <p className="text-[11px] text-[#56605B]">
+                  Nhập SĐT kèm Mã PIN cá nhân (hoặc Mã khu vực như HCM69, SG169 nếu bạn gửi từ đợt đầu chưa đặt PIN).
+                </p>
                 {lookupMessage && (
                   <p className="text-xs text-[#0A3622] font-medium">{lookupMessage}</p>
                 )}
@@ -1177,6 +1217,26 @@ export const LeaderOnboardingPage: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-[#181F1C]">
+                  Mã PIN bảo mật cá nhân (4–6 chữ số) <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  required
+                  minLength={4}
+                  maxLength={8}
+                  value={editPin}
+                  onChange={(e) => setEditPin(e.target.value)}
+                  placeholder="VD: 1806 (tự chọn để khóa bảo vệ hồ sơ)"
+                  className="w-full px-3.5 py-3 text-[16px] sm:text-sm bg-[#FAF9F5] border border-[#DCD8CE] rounded-[2px] focus:bg-white focus:outline-none focus:border-[#0A3622]"
+                />
+                <p className="text-[11px] text-[#858E89]">
+                  Giúp chỉ riêng bạn mới có thể tải lại hoặc chỉnh sửa hồ sơ của mình sau này.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
                 <label className="block text-xs font-medium text-[#181F1C]">
                   Chức danh hiện nay tại Manulife <span className="text-red-600">*</span>
                 </label>

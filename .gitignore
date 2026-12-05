@@ -8,6 +8,7 @@ dist/
 dist-ssr/
 build/
 *.local
+__pycache__/
 
 # OS & Editor files
 .DS_Store
@@ -37,3 +38,19 @@ lau-treo-xom-leo/
 
 # AI Assistant dossier & n8n workflow (contains DB/Bot credentials - never push to GitHub)
 tro_ly_khanh_van/
+khanhvan-ui-test/
+medical_brand_flow/
+chi-van-viral-video/
+backups/
+so-do-to-chuc/
+demo_instagram_khanh_van/
+demo_quote_card_khanh_van/
+output_quote_cards/
+prompts/
+.agents/
+AGENTS.md
+*.mp4
+!public/videos/**/*.mp4
+n8n_flow_*.json
+scripts/*
+!scripts/postbuild-routes.mjs

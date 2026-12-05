@@ -1544,7 +1544,7 @@ export const RegionalSystemPage: React.FC = () => {
                         key={leader.id}
                         onClick={() => openLeaderDossier(leader)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (!e.nativeEvent.isComposing && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
                             openLeaderDossier(leader);
                           }
@@ -1673,7 +1673,7 @@ export const RegionalSystemPage: React.FC = () => {
                         key={leader.id}
                         onClick={() => openLeaderDossier(leader)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (!e.nativeEvent.isComposing && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
                             openLeaderDossier(leader);
                           }

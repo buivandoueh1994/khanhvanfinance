@@ -21,6 +21,33 @@ const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim
 const recentLeadsMemory = new Map();
 const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
 
+// Per-IP rate limiter (max 8 lead submissions per 10 minutes per IP to prevent Telegram/DB flood)
+const leadIpBuckets = new Map();
+function checkLeadIpRateLimit(req, maxPerWindow = 8, windowMs = 10 * 60 * 1000) {
+  const ip =
+    String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim() || 'unknown';
+  const now = Date.now();
+  const entry = leadIpBuckets.get(ip);
+  if (!entry || now - entry.windowStart > windowMs) {
+    leadIpBuckets.set(ip, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= maxPerWindow;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function isDuplicateLeadSubmission(rawPhone = '', source = '') {
   const digits = String(rawPhone).replace(/\D/g, '').replace(/^84/, '0');
   if (digits.length < 9) return false;
@@ -32,19 +59,17 @@ async function isDuplicateLeadSubmission(rawPhone = '', source = '') {
   }
 
   if (SUPABASE_KEY) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
     try {
       const sinceIso = new Date(now - DEDUPE_WINDOW_MS).toISOString();
-      const checkRes = await fetch(
+      const checkRes = await fetchWithTimeout(
         `${SUPABASE_URL}/rest/v1/web_leads?phone=eq.${encodeURIComponent(rawPhone.trim())}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=1`,
         {
           headers: {
             apikey: SUPABASE_KEY,
             Authorization: `Bearer ${SUPABASE_KEY}`,
           },
-          signal: controller.signal,
-        }
+        },
+        1800
       );
       if (checkRes.ok) {
         const rows = await checkRes.json().catch(() => []);
@@ -53,10 +78,8 @@ async function isDuplicateLeadSubmission(rawPhone = '', source = '') {
           return true;
         }
       }
-    } catch {
-      // Non-fatal: fall through and allow lead delivery
-    } finally {
-      clearTimeout(timer);
+    } catch (dupErr) {
+      console.warn('Lead dedupe check skipped:', dupErr?.message);
     }
   }
 
@@ -113,7 +136,8 @@ async function pushAgencyLeadTelemetry({ source = 'form', leadName = '' }) {
       signal: controller.signal,
     });
     return res.ok;
-  } catch {
+  } catch (telErr) {
+    console.warn('Agency telemetry skipped:', telErr?.message);
     return false;
   } finally {
     clearTimeout(timer);
@@ -134,25 +158,29 @@ async function logLeadToChiVanDb({
 }) {
   if (!SUPABASE_KEY) return false;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/web_leads`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
+    const res = await fetchWithTimeout(
+      `${SUPABASE_URL}/rest/v1/web_leads`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          session_id: sessionId || null,
+          full_name: fullName,
+          phone,
+          email: email || null,
+          topic: topic || null,
+          background: background || null,
+          note: note || null,
+          source: source || null,
+          telegram_notified: telegramNotified,
+        }),
       },
-      body: JSON.stringify({
-        session_id: sessionId || null,
-        full_name: fullName,
-        phone,
-        email: email || null,
-        topic: topic || null,
-        background: background || null,
-        note: note || null,
-        source: source || null,
-        telegram_notified: telegramNotified,
-      }),
-    });
+      6000
+    );
     return res.ok;
   } catch (err) {
     console.error('Error inserting into web_leads (Chi Van DB):', err.message);
@@ -207,21 +235,27 @@ export default async function handler(req, res) {
   }
 
   try {
-    const {
-      sessionId = '',
-      fullName = '',
-      phone = '',
-      email = '',
-      topic = 'Tham vấn 1-1 cùng Khánh Vân',
-      background = '',
-      note = '',
-      source = 'chatbot',
-      isTest = false,
-      testMode = false,
-    } = req.body || {};
+    if (!checkLeadIpRateLimit(req)) {
+      return res.status(429).json({
+        ok: false,
+        error: 'Bạn vừa gửi thông tin liên tiếp, vui lòng đợi ít phút hoặc nhắn Zalo 0931 579 771 nhé.',
+      });
+    }
+
+    const rawBody = req.body || {};
+    const sessionId = String(rawBody.sessionId || '').trim().slice(0, 120);
+    const fullName = String(rawBody.fullName || '').trim().slice(0, 120);
+    const phone = String(rawBody.phone || '').trim().slice(0, 30);
+    const email = String(rawBody.email || '').trim().slice(0, 160);
+    const topic = String(rawBody.topic || 'Tham vấn 1-1 cùng Khánh Vân').trim().slice(0, 200);
+    const background = String(rawBody.background || '').trim().slice(0, 200);
+    const note = String(rawBody.note || '').trim().slice(0, 1500);
+    const source = String(rawBody.source || 'chatbot').trim().slice(0, 50);
+    const isTest = Boolean(rawBody.isTest);
+    const testMode = Boolean(rawBody.testMode);
 
     if (!phone && !fullName) {
-      return res.status(400).json({ error: 'Missing required lead fields' });
+      return res.status(400).json({ ok: false, error: 'Missing required lead fields' });
     }
 
     const testLead = isTestSubmission({
@@ -275,8 +309,9 @@ export default async function handler(req, res) {
     }
 
     // 2. Save real customer leads to Project Chị Vân's web_leads table & Executive OS V4 telemetry (skip test leads)
+    let dbSaved = false;
     if (!testLead) {
-      await Promise.allSettled([
+      const [dbSettled] = await Promise.allSettled([
         logLeadToChiVanDb({
           sessionId,
           fullName,
@@ -293,11 +328,26 @@ export default async function handler(req, res) {
           leadName: fullName,
         }),
       ]);
+      dbSaved = dbSettled.status === 'fulfilled' && Boolean(dbSettled.value);
+
+      if (!telegramNotified && !dbSaved) {
+        console.error('CRITICAL lead sink failure (both Telegram and DB failed) for phone:', phone);
+        return res.status(502).json({
+          ok: false,
+          error: 'Hệ thống tiếp nhận đang tạm gián đoạn, bạn vui lòng bấm gửi lại hoặc nhắn Zalo 0931 579 771 giúp Vân nhé.',
+        });
+      }
+    } else if (!telegramNotified) {
+      return res.status(502).json({
+        ok: false,
+        error: 'Không gửi được tin nhắn test Telegram (kiểm tra TELEGRAM_TEST_BOT_TOKEN / TELEGRAM_TEST_CHAT_ID).',
+      });
     }
 
     return res.status(200).json({
       ok: true,
       telegramNotified,
+      dbSaved,
       testMode: testLead,
     });
   } catch (err) {

@@ -5,6 +5,8 @@
 // 3. Self-service lookup by phone (so leaders can edit/replace photos anytime)
 // 4. Summary listing for internal review & automated page generation
 
+import crypto from 'crypto';
+
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://paaphwfpoiiowmthxtlp.supabase.co';
 const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 const PORTRAIT_BUCKET = 'leader-portraits';
@@ -17,7 +19,7 @@ const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim
 
 // Lightweight per-instance IP rate limiter against phone-lookup enumeration & upload spam
 const rateBuckets = new Map();
-function checkRateLimit(req, bucketName, maxPerMinute = 15) {
+function checkRateLimit(req, bucketName, maxPerWindow = 15, windowMs = 60_000) {
   const ip =
     String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
       .split(',')[0]
@@ -25,12 +27,59 @@ function checkRateLimit(req, bucketName, maxPerMinute = 15) {
   const now = Date.now();
   const key = `${bucketName}:${ip}`;
   const entry = rateBuckets.get(key);
-  if (!entry || now - entry.windowStart > 60_000) {
+  if (!entry || now - entry.windowStart > windowMs) {
     rateBuckets.set(key, { windowStart: now, count: 1 });
     return true;
   }
   entry.count += 1;
-  return entry.count <= maxPerMinute;
+  return entry.count <= maxPerWindow;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeUnitCode(raw = '') {
+  return String(raw)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function hashEditPin(pin = '', cleanPhone = '') {
+  const normalizedPin = String(pin).trim();
+  const secret = ADMIN_VIEW_KEY || SUPABASE_KEY || 'kv-gpg-pin-hmac';
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${cleanPhone}:${normalizedPin}`)
+    .digest('hex');
+}
+
+function verifyEditPin(pin = '', cleanPhone = '', expectedHex = '') {
+  if (!pin || !expectedHex) return false;
+  const candidateHex = hashEditPin(pin, cleanPhone);
+  if (candidateHex.length !== expectedHex.length) return false;
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(candidateHex, 'hex'),
+      Buffer.from(expectedHex, 'hex')
+    );
+  } catch (cmpErr) {
+    console.warn('PIN compare error:', cmpErr?.message);
+    return false;
+  }
+}
+
+function sanitizePublicProfile(record) {
+  if (!record || typeof record !== 'object') return null;
+  const { pinHash, ...safe } = record;
+  void pinHash;
+  return safe;
 }
 
 function normalizePhone(raw = '') {
@@ -70,20 +119,22 @@ function supabaseHeaders(extra = {}) {
 }
 
 async function readExistingSubmission(cleanPhone) {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${SUPABASE_URL}/storage/v1/object/${SUBMISSION_BUCKET}/profiles/${cleanPhone}.json`,
-    { headers: supabaseHeaders() }
+    { headers: supabaseHeaders() },
+    8000
   );
   if (!res.ok) return null;
   try {
     return await res.json();
-  } catch {
+  } catch (parseErr) {
+    console.warn('Invalid JSON in leader submission:', cleanPhone, parseErr?.message);
     return null;
   }
 }
 
 async function putSubmissionObject(objectPath, dataObj) {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${SUPABASE_URL}/storage/v1/object/${SUBMISSION_BUCKET}/${objectPath}`,
     {
       method: 'POST',
@@ -92,7 +143,8 @@ async function putSubmissionObject(objectPath, dataObj) {
         'x-upsert': 'true',
       }),
       body: JSON.stringify(dataObj, null, 2),
-    }
+    },
+    8000
   );
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -131,16 +183,20 @@ async function sendInternalTelegram(text) {
 
 async function backupToPostgresNotes(record) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/pa_notes`, {
-      method: 'POST',
-      headers: supabaseHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        category: 'Ho_So_Leader_HCM69',
-        title: `[Leader HCM69] ${record.displayName} - ${record.phone} (v${record.revision || 1})`,
-        content: JSON.stringify(record),
-        is_archived: true,
-      }),
-    });
+    const res = await fetchWithTimeout(
+      `${SUPABASE_URL}/rest/v1/pa_notes`,
+      {
+        method: 'POST',
+        headers: supabaseHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          category: 'Ho_So_Leader_HCM69',
+          title: `[Leader HCM69] ${record.displayName} - ${record.phone} (v${record.revision || 1})`,
+          content: JSON.stringify(record),
+          is_archived: true,
+        }),
+      },
+      8000
+    );
     return res.ok;
   } catch (err) {
     console.error('Postgres backup note error:', err.message);
@@ -173,9 +229,10 @@ export default async function handler(req, res) {
       const action = String(req.query?.action || 'health');
 
       if (action === 'health') {
-        const checkRes = await fetch(
+        const checkRes = await fetchWithTimeout(
           `${SUPABASE_URL}/storage/v1/bucket/${PORTRAIT_BUCKET}`,
-          { headers: supabaseHeaders() }
+          { headers: supabaseHeaders() },
+          6000
         );
         return res.status(200).json({
           ok: checkRes.ok,
@@ -185,10 +242,10 @@ export default async function handler(req, res) {
       }
 
       if (action === 'lookup') {
-        if (!checkRateLimit(req, 'lookup', 15)) {
+        if (!checkRateLimit(req, 'lookup', 6, 10 * 60_000)) {
           return res.status(429).json({
             ok: false,
-            error: 'Bạn thao tác hơi nhanh, vui lòng đợi 1 phút rồi thử lại nhé.',
+            error: 'Bạn đã tra cứu quá số lần cho phép. Vui lòng đợi 10 phút rồi thử lại nhé.',
           });
         }
         const cleanPhone = normalizePhone(req.query?.phone || '');
@@ -199,18 +256,56 @@ export default async function handler(req, res) {
           });
         }
         const existing = await readExistingSubmission(cleanPhone);
+        if (!existing) {
+          return res.status(200).json({
+            ok: true,
+            found: false,
+            profile: null,
+          });
+        }
+
+        const adminBypass =
+          Boolean(ADMIN_VIEW_KEY) &&
+          String(req.query?.key || '').trim() === ADMIN_VIEW_KEY;
+
+        if (!adminBypass) {
+          if (existing.pinHash) {
+            const suppliedPin = String(req.query?.pin || '').trim();
+            if (!verifyEditPin(suppliedPin, cleanPhone, existing.pinHash)) {
+              return res.status(403).json({
+                ok: false,
+                requiresPin: true,
+                error:
+                  'Hồ sơ này được bảo vệ bằng Mã PIN cá nhân. Vui lòng nhập đúng Mã PIN bạn đã đặt để tải lại hồ sơ.',
+              });
+            }
+          } else if (existing.unitCode) {
+            const suppliedUnit = normalizeUnitCode(req.query?.unitCode || '');
+            const expectedUnit = normalizeUnitCode(existing.unitCode || '');
+            if (!suppliedUnit || suppliedUnit !== expectedUnit) {
+              return res.status(403).json({
+                ok: false,
+                requiresUnit: true,
+                error:
+                  'Để bảo mật thông tin, vui lòng nhập kèm Mã khu vực của bạn (VD: HCM69, MN111, SG168, SG169) để tải lại hồ sơ cũ.',
+              });
+            }
+          }
+        }
+
         return res.status(200).json({
           ok: true,
-          found: Boolean(existing),
-          profile: existing || null,
+          found: true,
+          legacyNeedsNewPin: !existing.pinHash,
+          profile: sanitizePublicProfile(existing),
         });
       }
 
       if (action === 'list') {
-        if (!checkRateLimit(req, 'admin-list', 20)) {
+        if (!checkRateLimit(req, 'admin-list', 10, 10 * 60_000)) {
           return res.status(429).json({
             ok: false,
-            error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau 1 phút.',
+            error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau ít phút.',
           });
         }
         const key = String(req.query?.key || '').trim();
@@ -221,7 +316,7 @@ export default async function handler(req, res) {
           });
         }
 
-        const listRes = await fetch(
+        const listRes = await fetchWithTimeout(
           `${SUPABASE_URL}/storage/v1/object/list/${SUBMISSION_BUCKET}`,
           {
             method: 'POST',
@@ -232,7 +327,8 @@ export default async function handler(req, res) {
               offset: 0,
               sortBy: { column: 'updated_at', order: 'desc' },
             }),
-          }
+          },
+          8000
         );
 
         if (!listRes.ok) {
@@ -251,9 +347,10 @@ export default async function handler(req, res) {
         const storageProfiles = (
           await Promise.all(
             jsonFiles.map(async (item) => {
-              const fileRes = await fetch(
+              const fileRes = await fetchWithTimeout(
                 `${SUPABASE_URL}/storage/v1/object/${SUBMISSION_BUCKET}/profiles/${item.name}`,
-                { headers: supabaseHeaders() }
+                { headers: supabaseHeaders() },
+                8000
               );
               if (!fileRes.ok) return null;
               return fileRes.json().catch(() => null);
@@ -264,12 +361,13 @@ export default async function handler(req, res) {
         // Merge fallback backup records from PostgreSQL `pa_notes` if any phone is missing in Storage
         const byPhone = new Map();
         for (const p of storageProfiles) {
-          if (p?.phone) byPhone.set(p.phone, p);
+          if (p?.phone) byPhone.set(p.phone, sanitizePublicProfile(p));
         }
         try {
-          const notesRes = await fetch(
+          const notesRes = await fetchWithTimeout(
             `${SUPABASE_URL}/rest/v1/pa_notes?category=eq.Ho_So_Leader_HCM69&order=id.desc&limit=200`,
-            { headers: supabaseHeaders() }
+            { headers: supabaseHeaders() },
+            8000
           );
           if (notesRes.ok) {
             const notes = (await notesRes.json()) || [];
@@ -277,15 +375,15 @@ export default async function handler(req, res) {
               try {
                 const parsed = JSON.parse(n.content || '{}');
                 if (parsed?.phone && !byPhone.has(parsed.phone)) {
-                  byPhone.set(parsed.phone, parsed);
+                  byPhone.set(parsed.phone, sanitizePublicProfile(parsed));
                 }
-              } catch {
-                // ignore malformed note
+              } catch (noteParseErr) {
+                console.warn('Skipped malformed backup note:', noteParseErr?.message);
               }
             }
           }
-        } catch {
-          // ignore fallback error if storage succeeded
+        } catch (notesFetchErr) {
+          console.warn('Fallback pa_notes fetch skipped:', notesFetchErr?.message);
         }
 
         const profiles = Array.from(byPhone.values()).sort((a, b) =>
@@ -336,13 +434,14 @@ export default async function handler(req, res) {
         const rand = Math.random().toString(36).slice(2, 8);
         const objectPath = `${kind}/${Date.now()}-${leaderHint}-${rand}.${ext}`;
 
-        const signRes = await fetch(
+        const signRes = await fetchWithTimeout(
           `${SUPABASE_URL}/storage/v1/object/upload/sign/${PORTRAIT_BUCKET}/${objectPath}`,
           {
             method: 'POST',
             headers: supabaseHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({}),
-          }
+          },
+          8000
         );
 
         if (!signRes.ok) {
@@ -369,27 +468,37 @@ export default async function handler(req, res) {
       }
 
       if (action === 'submit') {
+        if (!checkRateLimit(req, 'submit', 8, 10 * 60_000)) {
+          return res.status(429).json({
+            ok: false,
+            error: 'Bạn vừa gửi hồ sơ liên tiếp nhiều lần. Vui lòng đợi ít phút rồi thử lại nhé.',
+          });
+        }
         const raw = body.profile || {};
-        const displayName = String(raw.displayName || '').trim();
-        const fullName = String(raw.fullName || displayName).trim();
+        const editPin = String(body.editPin || '').trim();
+        const adminBypass =
+          Boolean(ADMIN_VIEW_KEY) &&
+          String(body.adminKey || '').trim() === ADMIN_VIEW_KEY;
+        const displayName = String(raw.displayName || '').trim().slice(0, 120);
+        const fullName = String(raw.fullName || displayName).trim().slice(0, 140);
         const cleanPhone = normalizePhone(raw.phone || '');
-        const roleCode = String(raw.roleCode || '').trim();
-        const roleTitle = String(raw.roleTitle || '').trim();
-        const unitCode = String(raw.unitCode || '').trim();
-        const directLeader = String(raw.directLeader || '').trim();
-        const joinedYear = String(raw.joinedYear || '').trim();
-        const experienceSummary = String(raw.experienceSummary || '').trim();
-        const priorBackground = String(raw.priorBackground || '').trim();
+        const roleCode = String(raw.roleCode || '').trim().slice(0, 20);
+        const roleTitle = String(raw.roleTitle || '').trim().slice(0, 160);
+        const unitCode = String(raw.unitCode || '').trim().slice(0, 40);
+        const directLeader = String(raw.directLeader || '').trim().slice(0, 140);
+        const joinedYear = String(raw.joinedYear || '').trim().slice(0, 20);
+        const experienceSummary = String(raw.experienceSummary || '').trim().slice(0, 200);
+        const priorBackground = String(raw.priorBackground || '').trim().slice(0, 400);
         const achievements = Array.isArray(raw.achievements)
-          ? raw.achievements.map((s) => String(s).trim()).filter(Boolean)
+          ? raw.achievements.map((s) => String(s).trim().slice(0, 80)).filter(Boolean).slice(0, 16)
           : [];
-        const strengthsNote = String(raw.strengthsNote || '').trim();
-        const story = String(raw.story || '').trim();
-        const quote = String(raw.quote || '').trim();
-        const facebookUrl = String(raw.facebookUrl || '').trim();
-        const portraitUrl = String(raw.portraitUrl || '').trim();
+        const strengthsNote = String(raw.strengthsNote || '').trim().slice(0, 500);
+        const story = String(raw.story || '').trim().slice(0, 3000);
+        const quote = String(raw.quote || '').trim().slice(0, 400);
+        const facebookUrl = String(raw.facebookUrl || '').trim().slice(0, 300);
+        const portraitUrl = String(raw.portraitUrl || '').trim().slice(0, 500);
         const extraPhotos = Array.isArray(raw.extraPhotos)
-          ? raw.extraPhotos.map((u) => String(u).trim()).filter(Boolean).slice(0, 4)
+          ? raw.extraPhotos.map((u) => String(u).trim().slice(0, 500)).filter(Boolean).slice(0, 4)
           : [];
         const isTest = Boolean(body.isTest);
 
@@ -408,6 +517,54 @@ export default async function handler(req, res) {
 
         const nowIso = new Date().toISOString();
         const existing = isTest ? null : await readExistingSubmission(cleanPhone);
+
+        let nextPinHash = existing?.pinHash || '';
+        if (!isTest && !adminBypass) {
+          if (!existing) {
+            if (editPin.length < 4 || editPin.length > 8) {
+              return res.status(400).json({
+                ok: false,
+                requiresPin: true,
+                error:
+                  'Vui lòng đặt Mã PIN bảo mật cá nhân (4–8 ký tự, VD: 4 chữ số) ở mục 01 để bảo vệ hồ sơ của bạn.',
+              });
+            }
+            nextPinHash = hashEditPin(editPin, cleanPhone);
+          } else if (existing.pinHash) {
+            if (!verifyEditPin(editPin, cleanPhone, existing.pinHash)) {
+              return res.status(403).json({
+                ok: false,
+                requiresPin: true,
+                error:
+                  'Số điện thoại này đã có hồ sơ trên hệ thống. Vui lòng nhập đúng Mã PIN cá nhân bạn đã đặt để cập nhật.',
+              });
+            }
+          } else {
+            // Legacy profile migrating to PIN protection on first update
+            if (
+              existing.unitCode &&
+              normalizeUnitCode(unitCode) !== normalizeUnitCode(existing.unitCode)
+            ) {
+              return res.status(403).json({
+                ok: false,
+                error:
+                  'Số điện thoại này đã có hồ sơ trên hệ thống. Vui lòng bấm “Tải lại hồ sơ” phía trên trước khi chỉnh sửa.',
+              });
+            }
+            if (editPin.length < 4 || editPin.length > 8) {
+              return res.status(400).json({
+                ok: false,
+                requiresPin: true,
+                error:
+                  'Vui lòng đặt Mã PIN bảo mật cá nhân (4–8 ký tự) ở mục 01 để khóa bảo vệ hồ sơ từ lần cập nhật này nhé.',
+              });
+            }
+            nextPinHash = hashEditPin(editPin, cleanPhone);
+          }
+        } else if (!isTest && adminBypass && editPin.length >= 4 && editPin.length <= 8) {
+          nextPinHash = hashEditPin(editPin, cleanPhone);
+        }
+
         const revision = existing ? Number(existing.revision || 1) + 1 : 1;
 
         const record = {
@@ -429,6 +586,7 @@ export default async function handler(req, res) {
           facebookUrl,
           portraitUrl,
           extraPhotos,
+          ...(nextPinHash ? { pinHash: nextPinHash } : {}),
           revision,
           createdAt: existing?.createdAt || nowIso,
           updatedAt: nowIso,
@@ -491,7 +649,7 @@ export default async function handler(req, res) {
           ok: true,
           updated: Boolean(existing),
           revision,
-          profile: record,
+          profile: sanitizePublicProfile(record),
         });
       }
 
