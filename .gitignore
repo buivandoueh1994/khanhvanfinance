@@ -54,3 +54,7 @@ AGENTS.md
 n8n_flow_*.json
 scripts/*
 !scripts/postbuild-routes.mjs
+.vercel
+.env*
+.dev.vars.cf
+.secrets.cf.json

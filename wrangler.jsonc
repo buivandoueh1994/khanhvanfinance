@@ -1,0 +1,18 @@
+{
+  "name": "khanhvanfinance",
+  "account_id": "6d7190d495c63e7c465cc3be3ecb85ad",
+  "main": "./worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "khanhvanfinance.com", "custom_domain": true },
+    { "pattern": "www.khanhvanfinance.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/troly", "/troly/*"]
+  }
+}

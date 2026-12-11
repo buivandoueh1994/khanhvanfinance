@@ -1,7 +1,7 @@
 // Vercel Serverless Function: /api/chat
 // Hybrid AI Advisor (Core Persona + Master Playbook + Smart Retrieval + Multi-turn Memory + Conditional Telegram Lead Alert)
 
-import fs from 'fs';
+import anglesData from './angles_data.json';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://paaphwfpoiiowmthxtlp.supabase.co';
 
@@ -177,13 +177,7 @@ function isTestChatLead({
 }
 
 // Pre-load bundled knowledge angles in memory (0ms latency)
-let cachedAngles = null;
-try {
-  const jsonPath = new URL('./angles_data.json', import.meta.url);
-  cachedAngles = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-} catch (e) {
-  cachedAngles = [];
-}
+let cachedAngles = Array.isArray(anglesData) ? anglesData : [];
 
 async function getKnowledgeAngles() {
   if (cachedAngles && cachedAngles.length > 0) {
