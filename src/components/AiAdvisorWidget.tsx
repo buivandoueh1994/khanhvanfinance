@@ -85,38 +85,50 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      let sid = localStorage.getItem('kv_chat_session_id');
+    if (typeof window === 'undefined') return;
+    const genSessionId = () => {
+      try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return 'kv-' + crypto.randomUUID();
+        }
+      } catch {
+        // fallback below
+      }
+      return 'kv-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now();
+    };
+    let sid = '';
+    try {
+      sid = localStorage.getItem('kv_chat_session_id') || '';
       if (!sid) {
-        sid = 'kv-' + Math.random().toString(36).substring(2, 10) + '-' + Date.now();
+        sid = genSessionId();
         localStorage.setItem('kv_chat_session_id', sid);
       }
-      setSessionId(sid);
+    } catch {
+      sid = genSessionId();
     }
+    setSessionId(sid);
   }, []);
 
   // Track visualViewport on mobile to handle iOS virtual keyboard smoothly without screen jump or zoom
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return;
 
+    let rafId = 0;
     const updateViewport = () => {
-      if (window.innerWidth >= 640) {
-        setViewportStyle({});
-        return;
-      }
-
-      if (window.visualViewport) {
-        const vv = window.visualViewport;
-        setViewportStyle({
-          height: `${vv.height}px`,
-          top: `${vv.offsetTop}px`,
-        });
-      } else {
-        setViewportStyle({
-          height: '100dvh',
-          top: '0px',
-        });
-      }
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (window.innerWidth >= 640) {
+          setViewportStyle((prev) => (prev.height || prev.top ? {} : prev));
+          return;
+        }
+        const nextHeight = window.visualViewport ? `${window.visualViewport.height}px` : '100dvh';
+        const nextTop = window.visualViewport ? `${window.visualViewport.offsetTop}px` : '0px';
+        setViewportStyle((prev) =>
+          prev.height === nextHeight && prev.top === nextTop
+            ? prev
+            : { height: nextHeight, top: nextTop }
+        );
+      });
     };
 
     updateViewport();
@@ -129,6 +141,7 @@ export const AiAdvisorWidget: React.FC<AiAdvisorWidgetProps> = ({
     window.addEventListener('resize', updateViewport);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       if (vv) {
         vv.removeEventListener('resize', updateViewport);
         vv.removeEventListener('scroll', updateViewport);

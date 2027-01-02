@@ -50,17 +50,17 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({
         // Use 94% of viewport height so the 9:16 video is as large as possible on laptop/desktop screens
         const h = Math.min(860, Math.max(540, vh - 36));
         const w = Math.round((h * 9) / 16);
-        setPlayerDims({ width: w, height: h });
+        setPlayerDims((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
       } else {
         const w = Math.min(vw - 24, 380);
         const h = Math.round((w * 16) / 9);
-        setPlayerDims({ width: w, height: h });
+        setPlayerDims((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
       }
     };
     updateDims();
     window.addEventListener('resize', updateDims);
     return () => window.removeEventListener('resize', updateDims);
-  }, [activeVideo]);
+  }, []);
 
   // Available subtags for current folder
   const availableSubtags = useMemo(() => {

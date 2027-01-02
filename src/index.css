@@ -111,8 +111,8 @@
   animation: manulifeHaloBreath 3.2s cubic-bezier(0.4, 0, 0.6, 1) 1.6s infinite;
 }
 
-@media (max-width: 767px) {
-  /* Disable continuous GPU scale halo repaints on mobile touch screens for 120fps scroll fluidity */
+@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+  /* Disable continuous GPU scale halo repaints on mobile touch screens and for reduced-motion preference */
   .manulife-halo,
   .manulife-halo-delayed {
     animation: none;

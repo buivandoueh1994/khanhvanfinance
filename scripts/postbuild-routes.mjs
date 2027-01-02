@@ -87,12 +87,34 @@ const journeysHtml = buildPageHtml({
 fs.writeFileSync(path.join(distDir, 'nhung-chuyen-di.html'), journeysHtml, 'utf8');
 fs.writeFileSync(path.join(distDir, 'dong-hanh-cung-khanh-van.html'), journeysHtml, 'utf8');
 
+function escapeXml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function parseArticleLastmod(rawDate = '', fallbackIso = '') {
+  const m = String(rawDate || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return fallbackIso;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  const y = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    return fallbackIso;
+  }
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
 // Generate static SEO + OpenGraph HTML for every article in src/data/web_articles.json
 const articlesJsonPath = path.resolve('src/data/web_articles.json');
 let articleCount = 0;
 if (fs.existsSync(articlesJsonPath)) {
   const articles = JSON.parse(fs.readFileSync(articlesJsonPath, 'utf8'));
   const baiVietDir = path.join(distDir, 'bai-viet');
+  fs.rmSync(baiVietDir, { recursive: true, force: true });
   fs.mkdirSync(baiVietDir, { recursive: true });
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -102,9 +124,14 @@ if (fs.existsSync(articlesJsonPath)) {
     `  <url>\n    <loc>https://www.khanhvanfinance.com/nhung-chuyen-di</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
   ];
 
+  const seenSlugs = new Set();
   for (const art of articles) {
     if (!art || !art.id) continue;
     const slug = String(art.id).trim();
+    if (!/^[a-z0-9-]+$/.test(slug) || seenSlugs.has(slug)) {
+      throw new Error(`Invalid or duplicate article slug in web_articles.json: "${slug}"`);
+    }
+    seenSlugs.add(slug);
     const canonicalUrl = `https://www.khanhvanfinance.com/bai-viet/${slug}`;
     const rawImg = String(art.image || '').trim();
     const ogImage = rawImg
@@ -120,8 +147,9 @@ if (fs.existsSync(articlesJsonPath)) {
       ogImage,
     });
     fs.writeFileSync(path.join(baiVietDir, `${slug}.html`), artHtml, 'utf8');
+    const artLastmod = parseArticleLastmod(art.date, todayIso);
     sitemapEntries.push(
-      `  <url>\n    <loc>${escapeHtmlAttr(canonicalUrl)}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`
+      `  <url>\n    <loc>${escapeXml(canonicalUrl)}</loc>\n    <lastmod>${artLastmod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`
     );
     articleCount += 1;
   }

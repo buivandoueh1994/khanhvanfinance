@@ -23,7 +23,20 @@ async function runVercelHandler(handler, request) {
   let body = undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     const ct = headers['content-type'] || '';
+    const contentLen = Number(headers['content-length'] || 0);
+    if (contentLen > 512 * 1024) {
+      return new Response(JSON.stringify({ error: 'Payload too large' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS },
+      });
+    }
     const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 512 * 1024) {
+      return new Response(JSON.stringify({ error: 'Payload too large' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS },
+      });
+    }
     if (ct.includes('application/json')) {
       try {
         body = raw ? JSON.parse(raw) : {};
@@ -35,13 +48,16 @@ async function runVercelHandler(handler, request) {
     }
   }
 
+  const clientIp = headers['cf-connecting-ip'] || 'unknown';
+  headers['x-forwarded-for'] = clientIp;
+
   const req = {
     method: request.method,
     url: url.pathname + url.search,
     headers,
     query,
     body,
-    socket: { remoteAddress: headers['cf-connecting-ip'] || 'unknown' },
+    socket: { remoteAddress: clientIp },
   };
 
   let statusCode = 200;
@@ -101,7 +117,12 @@ export default {
     if (pathname === '/troly' || pathname.startsWith('/troly/')) {
       const targetUrl = `https://tro-ly-khanh-van.vercel.app${pathname}${search}`;
       const proxyReq = new Request(targetUrl, request);
-      return fetch(proxyReq);
+      const proxyRes = await fetch(proxyReq);
+      const out = new Response(proxyRes.body, proxyRes);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+        if (!out.headers.has(k)) out.headers.set(k, v);
+      }
+      return out;
     }
 
     // 2. API routes

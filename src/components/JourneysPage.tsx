@@ -636,6 +636,7 @@ export const JourneysPage: React.FC = () => {
                 <img
                   src={slide.src}
                   alt={slide.label}
+                  loading={idx === 0 || isActive ? 'eager' : 'lazy'}
                   fetchPriority={idx === 0 ? 'high' : 'auto'}
                   decoding="async"
                   style={{
