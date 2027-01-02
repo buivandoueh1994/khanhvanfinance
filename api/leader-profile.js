@@ -13,6 +13,38 @@ const PORTRAIT_BUCKET = 'leader-portraits';
 const SUBMISSION_BUCKET = 'leader-submissions';
 const ADMIN_VIEW_KEY = (process.env.LEADER_ADMIN_KEY || '').trim();
 
+const ALLOWED_ORIGINS = new Set([
+  'https://www.khanhvanfinance.com',
+  'https://khanhvanfinance.com',
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
+
+function isAdminKeyValid(req) {
+  if (!ADMIN_VIEW_KEY) return false;
+  const candidate = String(
+    req.headers?.['x-admin-key'] || req.query?.key || req.body?.adminKey || ''
+  ).trim();
+  if (!candidate) return false;
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(ADMIN_VIEW_KEY, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isAllowedPortraitUrl(rawUrl = '') {
+  const u = String(rawUrl || '').trim();
+  if (!u || /[<>"'\s]/.test(u)) return false;
+  const expectedPrefix = `${SUPABASE_URL}/storage/v1/object/public/${PORTRAIT_BUCKET}/`;
+  if (u.startsWith(expectedPrefix)) {
+    const rest = u.slice(expectedPrefix.length);
+    return /^(portraits|gallery)\/[A-Za-z0-9._-]+$/.test(rest);
+  }
+  if (u.startsWith('/images/leaders/')) {
+    return /^\/images\/leaders\/[A-Za-z0-9/._-]+$/.test(u) && !u.includes('..');
+  }
+  return false;
+}
 // Internal Telegram notification to Andy's chat (never disturbs customer lead group -5171790211)
 const PERSONAL_TEST_CHAT_ID = (process.env.TELEGRAM_TEST_CHAT_ID || '').trim();
 const PERSONAL_TEST_BOT_TOKEN = (process.env.TELEGRAM_TEST_BOT_TOKEN || '').trim();
@@ -205,9 +237,13 @@ async function backupToPostgresNotes(record) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = String(req.headers?.origin || '');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-key');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
   if (req.method === 'OPTIONS') {
@@ -229,16 +265,7 @@ export default async function handler(req, res) {
       const action = String(req.query?.action || 'health');
 
       if (action === 'health') {
-        const checkRes = await fetchWithTimeout(
-          `${SUPABASE_URL}/storage/v1/bucket/${PORTRAIT_BUCKET}`,
-          { headers: supabaseHeaders() },
-          6000
-        );
-        return res.status(200).json({
-          ok: checkRes.ok,
-          storageReady: checkRes.ok,
-          status: checkRes.status,
-        });
+        return res.status(200).json({ ok: true });
       }
 
       if (action === 'lookup') {
@@ -264,9 +291,7 @@ export default async function handler(req, res) {
           });
         }
 
-        const adminBypass =
-          Boolean(ADMIN_VIEW_KEY) &&
-          String(req.query?.key || '').trim() === ADMIN_VIEW_KEY;
+        const adminBypass = isAdminKeyValid(req);
 
         if (!adminBypass) {
           if (existing.pinHash) {
@@ -279,17 +304,13 @@ export default async function handler(req, res) {
                   'Hồ sơ này được bảo vệ bằng Mã PIN cá nhân. Vui lòng nhập đúng Mã PIN bạn đã đặt để tải lại hồ sơ.',
               });
             }
-          } else if (existing.unitCode) {
-            const suppliedUnit = normalizeUnitCode(req.query?.unitCode || '');
-            const expectedUnit = normalizeUnitCode(existing.unitCode || '');
-            if (!suppliedUnit || suppliedUnit !== expectedUnit) {
-              return res.status(403).json({
-                ok: false,
-                requiresUnit: true,
-                error:
-                  'Để bảo mật thông tin, vui lòng nhập kèm Mã khu vực của bạn (VD: HCM69, MN111, SG168, SG169) để tải lại hồ sơ cũ.',
-              });
-            }
+          } else {
+            return res.status(403).json({
+              ok: false,
+              requiresPin: true,
+              error:
+                'Hồ sơ đợt đầu này đang được khóa bảo vệ an toàn. Vui lòng nhắn Ban Điều Hành (Trà My / Khánh Vân) để cấp Mã PIN cá nhân trước khi chỉnh sửa nhé.',
+            });
           }
         }
 
@@ -308,8 +329,7 @@ export default async function handler(req, res) {
             error: 'Quá nhiều yêu cầu xác thực, vui lòng thử lại sau ít phút.',
           });
         }
-        const key = String(req.query?.key || '').trim();
-        if (!ADMIN_VIEW_KEY || !key || key !== ADMIN_VIEW_KEY) {
+        if (!isAdminKeyValid(req)) {
           return res.status(403).json({
             ok: false,
             error: 'Vui lòng nhập đúng mã quản trị nội bộ để xem danh sách hồ sơ.',
@@ -333,9 +353,10 @@ export default async function handler(req, res) {
 
         if (!listRes.ok) {
           const errText = await listRes.text().catch(() => '');
+          console.error('Leader list storage error:', listRes.status, errText);
           return res.status(502).json({
             ok: false,
-            error: `Không thể tải danh sách hồ sơ (${listRes.status}): ${errText}`,
+            error: 'Không thể tải danh sách hồ sơ lúc này, vui lòng thử lại sau ít phút.',
           });
         }
 
@@ -410,14 +431,35 @@ export default async function handler(req, res) {
       const action = String(body.action || '');
 
       if (action === 'sign-upload') {
-        if (!checkRateLimit(req, 'sign-upload', 15)) {
+        if (!checkRateLimit(req, 'sign-upload', 8, 10 * 60_000)) {
           return res.status(429).json({
             ok: false,
-            error: 'Bạn tải ảnh quá nhanh, vui lòng đợi ít giây rồi thử lại nhé.',
+            error: 'Bạn tải ảnh quá nhanh, vui lòng đợi ít phút rồi thử lại nhé.',
+          });
+        }
+        const fileSize = Number(body.fileSize || 0);
+        if (fileSize > 15 * 1024 * 1024) {
+          return res.status(413).json({
+            ok: false,
+            error: 'Ảnh vượt quá dung lượng 15MB cho phép. Vui lòng chọn ảnh nhẹ hơn nhé.',
           });
         }
         const rawName = String(body.fileName || 'portrait.jpg');
         const contentType = String(body.contentType || 'image/jpeg').toLowerCase();
+        const allowedMime = new Set([
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp',
+          'image/heic',
+          'image/heif',
+        ]);
+        if (!allowedMime.has(contentType)) {
+          return res.status(400).json({
+            ok: false,
+            error: 'Chỉ hỗ trợ định dạng ảnh chuẩn (JPG, PNG, WEBP, HEIC).',
+          });
+        }
         const kind = body.kind === 'extra' ? 'gallery' : 'portraits';
         const leaderHint = slugifyAscii(body.leaderName || 'leader');
 
@@ -446,9 +488,10 @@ export default async function handler(req, res) {
 
         if (!signRes.ok) {
           const errText = await signRes.text().catch(() => '');
+          console.error('Sign upload storage error:', signRes.status, errText);
           return res.status(502).json({
             ok: false,
-            error: `Không thể khởi tạo đường dẫn tải ảnh (${signRes.status}): ${errText}`,
+            error: 'Không thể khởi tạo đường dẫn tải ảnh lúc này, vui lòng thử lại sau ít phút.',
           });
         }
 
@@ -476,9 +519,7 @@ export default async function handler(req, res) {
         }
         const raw = body.profile || {};
         const editPin = String(body.editPin || '').trim();
-        const adminBypass =
-          Boolean(ADMIN_VIEW_KEY) &&
-          String(body.adminKey || '').trim() === ADMIN_VIEW_KEY;
+        const adminBypass = isAdminKeyValid(req);
         const displayName = String(raw.displayName || '').trim().slice(0, 120);
         const fullName = String(raw.fullName || displayName).trim().slice(0, 140);
         const cleanPhone = normalizePhone(raw.phone || '');
@@ -511,8 +552,17 @@ export default async function handler(req, res) {
         if (!roleTitle) {
           return res.status(400).json({ ok: false, error: 'Vui lòng chọn hoặc nhập Chức danh hiện tại.' });
         }
-        if (!portraitUrl) {
-          return res.status(400).json({ ok: false, error: 'Vui lòng tải lên ít nhất 1 ảnh chân dung chính.' });
+        if (!portraitUrl || !isAllowedPortraitUrl(portraitUrl)) {
+          return res.status(400).json({
+            ok: false,
+            error: 'Đường dẫn ảnh chân dung không hợp lệ. Vui lòng tải ảnh trực tiếp từ biểu mẫu.',
+          });
+        }
+        if (extraPhotos.some((u) => !isAllowedPortraitUrl(u))) {
+          return res.status(400).json({
+            ok: false,
+            error: 'Một trong các ảnh phụ có đường dẫn không hợp lệ. Vui lòng tải lại trực tiếp từ biểu mẫu.',
+          });
         }
 
         const nowIso = new Date().toISOString();
@@ -540,26 +590,12 @@ export default async function handler(req, res) {
               });
             }
           } else {
-            // Legacy profile migrating to PIN protection on first update
-            if (
-              existing.unitCode &&
-              normalizeUnitCode(unitCode) !== normalizeUnitCode(existing.unitCode)
-            ) {
-              return res.status(403).json({
-                ok: false,
-                error:
-                  'Số điện thoại này đã có hồ sơ trên hệ thống. Vui lòng bấm “Tải lại hồ sơ” phía trên trước khi chỉnh sửa.',
-              });
-            }
-            if (editPin.length < 4 || editPin.length > 8) {
-              return res.status(400).json({
-                ok: false,
-                requiresPin: true,
-                error:
-                  'Vui lòng đặt Mã PIN bảo mật cá nhân (4–8 ký tự) ở mục 01 để khóa bảo vệ hồ sơ từ lần cập nhật này nhé.',
-              });
-            }
-            nextPinHash = hashEditPin(editPin, cleanPhone);
+            return res.status(403).json({
+              ok: false,
+              requiresPin: true,
+              error:
+                'Số điện thoại này đã có hồ sơ đợt đầu trên hệ thống. Để bảo mật thông tin, vui lòng nhắn Ban Điều Hành (Trà My / Khánh Vân) cấp Mã PIN cá nhân trước khi cập nhật nhé.',
+            });
           }
         } else if (!isTest && adminBypass && editPin.length >= 4 && editPin.length <= 8) {
           nextPinHash = hashEditPin(editPin, cleanPhone);
@@ -639,9 +675,7 @@ export default async function handler(req, res) {
           (storyPreview ? `📖 <b>Câu chuyện:</b> ${escapeHtml(storyPreview)}\n` : '') +
           `🖼 <b>Ảnh chân dung HD:</b> <a href="${escapeHtml(portraitUrl)}">Mở xem ảnh gốc</a>` +
           (extraPhotos.length ? ` (+${extraPhotos.length} ảnh phụ)` : '') +
-          (ADMIN_VIEW_KEY
-            ? `\n📋 <b>Trang tổng hợp:</b> https://www.khanhvanfinance.com/quan-ly-ho-so-leader?xem=${encodeURIComponent(ADMIN_VIEW_KEY)}`
-            : '');
+          `\n📋 <b>Trang tổng hợp:</b> https://www.khanhvanfinance.com/quan-ly-ho-so-leader`;
 
         await sendInternalTelegram(tgMsg);
 

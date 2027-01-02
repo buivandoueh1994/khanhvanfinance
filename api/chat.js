@@ -8,6 +8,45 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://paaphwfpoiiowmthxtlp.s
 // All secrets are read from Vercel Environment Variables only (never hardcode keys in this public repo)
 const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
 
+const ALLOWED_ORIGINS = new Set([
+  'https://www.khanhvanfinance.com',
+  'https://khanhvanfinance.com',
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
+
+// Global anti-flood circuit breaker for real Telegram group alerts (-5171790211)
+// Protects Chị Vân's group against random-phone bot spray while never affecting real visitors
+const chatLeadIpBuckets = new Map();
+let globalLeadWindowStart = 0;
+let globalLeadWindowCount = 0;
+function allowRealTelegramLeadAlert(req) {
+  const now = Date.now();
+  const windowMs = 10 * 60_000;
+  if (now - globalLeadWindowStart > windowMs) {
+    globalLeadWindowStart = now;
+    globalLeadWindowCount = 0;
+  }
+  const ip =
+    String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim() || 'unknown';
+  const ipEntry = chatLeadIpBuckets.get(ip);
+  if (ipEntry && now - ipEntry.windowStart <= windowMs && ipEntry.count >= 2) {
+    return false;
+  }
+  if (globalLeadWindowCount >= 8) {
+    return false;
+  }
+  globalLeadWindowCount += 1;
+  if (!ipEntry || now - ipEntry.windowStart > windowMs) {
+    chatLeadIpBuckets.set(ip, { windowStart: now, count: 1 });
+  } else {
+    ipEntry.count += 1;
+  }
+  return true;
+}
+
 // Per-IP chat rate limiter (max 24 messages per 60s per IP to prevent AI wallet drain)
 const chatIpBuckets = new Map();
 function checkChatIpRateLimit(req, maxPerMinute = 24) {
@@ -55,6 +94,7 @@ async function logToChiVanChatLogs({
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
           'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
         },
         body: JSON.stringify({
           session_id: sessionId || 'anon',
@@ -536,7 +576,8 @@ function buildGeminiContents(history = [], cleanMsg = '') {
 
   for (const h of history.slice(-10)) {
     if (!h || !h.content) continue;
-    const text = String(h.content).trim().slice(0, 800);
+    const isAssistant = h.role === 'assistant';
+    const text = String(h.content).trim().slice(0, isAssistant ? 450 : 800);
     if (!text) continue;
     // Skip static widget greeting or old canned fallback strings so they don't pollute context
     if (
@@ -829,9 +870,9 @@ async function generateLeadSummary(history = [], cleanMsg = '', detectedPhone = 
   const transcriptLines = [];
   const userQuestions = [];
 
-  for (const h of history.slice(-14)) {
+  for (const h of history.slice(-12)) {
     if (!h || !h.content) continue;
-    const text = String(h.content).trim();
+    const text = String(h.content).trim().slice(0, 600);
     if (
       !text ||
       text.startsWith('Chào bạn! Bạn đang muốn tìm hiểu về cơ chế Hợp đồng Bảo hiểm') ||
@@ -1031,6 +1072,7 @@ async function saveLeadFromChatToChiVanDb({
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
           'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
         },
         body: JSON.stringify({
           session_id: sessionId || null,
@@ -1052,8 +1094,12 @@ async function saveLeadFromChatToChiVanDb({
 }
 
 export default async function handler(req, res) {
-  // CORS headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // CORS headers (strictly restricted to authorized origins)
+  const origin = String(req.headers?.origin || '');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -1316,9 +1362,12 @@ export default async function handler(req, res) {
       isTestLeadFlag = testLead;
 
       const skipDuplicateRealLead =
-        !testLead && (await isDuplicateChatLead(detectedPhone));
+        (!testLead && (await isDuplicateChatLead(detectedPhone))) ||
+        (testLead && (await isDuplicateChatLead(`test:${detectedPhone}`)));
 
-      if (!skipDuplicateRealLead) {
+      const canAlertTelegram = testLead || allowRealTelegramLeadAlert(req);
+
+      if (!skipDuplicateRealLead && canAlertTelegram) {
         const leadSummary = await summaryPromise;
         const safeSummary = leadSummary
           .replace(/&/g, '&amp;')

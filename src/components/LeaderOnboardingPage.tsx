@@ -140,6 +140,7 @@ async function uploadImageDirectOnce(
     body: JSON.stringify({
       action: 'sign-upload',
       fileName: file.name,
+      fileSize: file.size,
       contentType: file.type || 'image/jpeg',
       kind,
       leaderName,
@@ -334,9 +335,9 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(
-        `/api/leader-profile?action=list&key=${encodeURIComponent(trimmedKey)}`
-      );
+      const res = await fetch('/api/leader-profile?action=list', {
+        headers: { 'x-admin-key': trimmedKey },
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         setAuthenticated(false);
@@ -345,6 +346,11 @@ const LeaderAdminDashboard: React.FC<{ initialKey: string }> = ({ initialKey }) 
       setAuthenticated(true);
       try {
         sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, trimmedKey);
+        if (typeof window !== 'undefined' && window.location.search.includes('xem=')) {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('xem');
+          window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
       } catch {
         // ignore storage restrictions
       }

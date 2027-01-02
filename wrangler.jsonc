@@ -4,7 +4,7 @@
   "main": "./worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
+  "workers_dev": false,
   "routes": [
     { "pattern": "khanhvanfinance.com", "custom_domain": true },
     { "pattern": "www.khanhvanfinance.com", "custom_domain": true }

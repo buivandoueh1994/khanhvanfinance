@@ -48,21 +48,53 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
   }
 }
 
-async function isDuplicateLeadSubmission(rawPhone = '', source = '') {
-  const digits = String(rawPhone).replace(/\D/g, '').replace(/^84/, '0');
+function normalizeLeadPhone(rawPhone = '') {
+  let digits = String(rawPhone).replace(/\D/g, '');
+  if (digits.startsWith('84') && digits.length >= 11) {
+    digits = '0' + digits.slice(2);
+  }
+  return digits;
+}
+
+const ALLOWED_ORIGINS = new Set([
+  'https://www.khanhvanfinance.com',
+  'https://khanhvanfinance.com',
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
+
+// Test-lead per-IP rate limiter (prevents attackers using isTest:true to bomb Andy's personal Telegram)
+const testLeadIpBuckets = new Map();
+function checkTestLeadIpRateLimit(req, maxPerWindow = 3, windowMs = 10 * 60 * 1000) {
+  const ip =
+    String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim() || 'unknown';
+  const now = Date.now();
+  const entry = testLeadIpBuckets.get(ip);
+  if (!entry || now - entry.windowStart > windowMs) {
+    testLeadIpBuckets.set(ip, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= maxPerWindow;
+}
+
+async function isDuplicateLeadSubmission(rawPhone = '', source = '', skipDbCheck = false) {
+  const digits = normalizeLeadPhone(rawPhone);
   if (digits.length < 9) return false;
-  const memKey = `${digits}:${source}`;
+  const memKey = `${digits}:${source}:${skipDbCheck ? 'test' : 'real'}`;
   const now = Date.now();
   const prevTs = recentLeadsMemory.get(memKey);
   if (prevTs && now - prevTs < DEDUPE_WINDOW_MS) {
     return true;
   }
 
-  if (SUPABASE_KEY) {
+  if (SUPABASE_KEY && !skipDbCheck) {
     try {
       const sinceIso = new Date(now - DEDUPE_WINDOW_MS).toISOString();
       const checkRes = await fetchWithTimeout(
-        `${SUPABASE_URL}/rest/v1/web_leads?phone=eq.${encodeURIComponent(rawPhone.trim())}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=1`,
+        `${SUPABASE_URL}/rest/v1/web_leads?phone=eq.${encodeURIComponent(digits)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=1`,
         {
           headers: {
             apikey: SUPABASE_KEY,
@@ -166,6 +198,7 @@ async function logLeadToChiVanDb({
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
           'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
         },
         body: JSON.stringify({
           session_id: sessionId || null,
@@ -223,7 +256,11 @@ async function sendTelegramTo(chatId, text, botToken = TELEGRAM_BOT_TOKEN) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const origin = String(req.headers?.origin || '');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -258,22 +295,32 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'Missing required lead fields' });
     }
 
+    const cleanCanonicalPhone = normalizeLeadPhone(phone);
+    const effectivePhone = cleanCanonicalPhone.length >= 9 ? cleanCanonicalPhone : phone;
+
     const testLead = isTestSubmission({
       isTest,
       testMode,
       sessionId,
       fullName,
-      phone,
+      phone: effectivePhone,
       topic,
       note,
     });
 
-    if (!testLead && (await isDuplicateLeadSubmission(phone, source))) {
+    if (testLead && !checkTestLeadIpRateLimit(req)) {
+      return res.status(429).json({
+        ok: false,
+        error: 'Quá nhiều yêu cầu kiểm tra liên tiếp, vui lòng thử lại sau 10 phút.',
+      });
+    }
+
+    if (await isDuplicateLeadSubmission(effectivePhone, source, testLead)) {
       return res.status(200).json({
         ok: true,
         deduplicated: true,
         telegramNotified: true,
-        testMode: false,
+        testMode: testLead,
       });
     }
 
@@ -315,7 +362,7 @@ export default async function handler(req, res) {
         logLeadToChiVanDb({
           sessionId,
           fullName,
-          phone,
+          phone: effectivePhone,
           email,
           topic,
           background,
