@@ -1692,7 +1692,7 @@ export const JourneysPage: React.FC = () => {
                     <span>Dành cho ứng viên quản lý GTF và cộng sự</span>
                   </div>
                   <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
-                    Gia nhập Green Power Group (HCM69, MN111, SG168, SG169, SG126) với lộ trình kèm cặp thực chiến, để cùng xây đội ngũ và cùng có mặt trong các chuyến vinh danh M-Star, MDRT năm châu.
+                    Gia nhập Green Power Group (HCM69, SG168, SG169, MN111) với lộ trình kèm cặp thực chiến, để cùng xây đội ngũ và cùng có mặt trong các chuyến vinh danh M-Star, MDRT năm châu.
                   </p>
                   <a
                     href="/green-power"
