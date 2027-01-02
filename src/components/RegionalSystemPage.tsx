@@ -116,7 +116,7 @@ export const RegionalSystemPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showAllCompact, setShowAllCompact] = useState<boolean>(false);
   const [activeMobileOrgCode, setActiveMobileOrgCode] = useState<
-    'HCM69' | 'SG168' | 'SG169' | 'MN111'
+    'HCM69' | 'SG168' | 'SG169' | 'MN111' | 'SG126'
   >('HCM69');
   const [isDesktopLg, setIsDesktopLg] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
@@ -482,13 +482,13 @@ export const RegionalSystemPage: React.FC = () => {
 
               <div className="bg-[#FAF9F5] p-4 sm:p-7 space-y-0.5 sm:space-y-1">
                 <span className="font-serif text-2xl sm:text-4xl text-[#0A3622] font-semibold block">
-                  64
+                  ~100
                 </span>
                 <span className="text-[10.5px] sm:text-[11px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-[#181F1C] font-bold block">
                   Quản lý kinh doanh
                 </span>
                 <p className="text-[11px] sm:text-xs text-[#56605B] leading-snug">
-                  HCM69 • SG168 • SG169 • MN111
+                  HCM69 • MN111 • SG168 • SG169 • SG126
                 </p>
               </div>
 
@@ -1150,7 +1150,7 @@ export const RegionalSystemPage: React.FC = () => {
                 </h3>
               </div>
               <p className="text-xs sm:text-sm text-[#4A544F] max-w-md leading-relaxed">
-                Từ đơn vị hạt nhân HCM69, cách quản lý này được áp dụng sang MN111, SG168 và SG169.
+                Từ đơn vị hạt nhân HCM69, cách quản lý này được áp dụng sang MN111, SG168, SG169 và khu vực mới SG126.
               </p>
             </div>
 
@@ -2433,7 +2433,7 @@ export const RegionalSystemPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#00A758] shrink-0" />
             <span>
-              Green Power Group, Manulife Việt Nam (HCM69, SG168, SG169, MN111)
+              Green Power Group, Manulife Việt Nam (HCM69, MN111, SG168, SG169, SG126)
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-[#8FA398]">

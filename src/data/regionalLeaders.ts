@@ -27,7 +27,7 @@ export interface RegionalLeader {
   tierKey: LeaderTierKey;
   tierLabel: string;
   isSeniorLeadership?: boolean;
-  unitCode: 'HCM69' | 'SG168' | 'SG169' | 'MN111';
+  unitCode: 'HCM69' | 'SG168' | 'SG169' | 'MN111' | 'SG126';
   directLeader: string;
   joinedYear: string;
   tenureLabel: string;
@@ -46,7 +46,7 @@ export interface RegionalLeader {
 }
 
 export interface RegionalExecutiveHub {
-  code: 'HCM69' | 'MN111' | 'SG168' | 'SG169';
+  code: 'HCM69' | 'MN111' | 'SG168' | 'SG169' | 'SG126';
   title: string;
   subtitle: string;
   leadName: string;
@@ -71,7 +71,7 @@ export interface OrgNodeMember {
 }
 
 export interface OrgAreaBranch {
-  code: 'HCM69' | 'MN111' | 'SG168' | 'SG169';
+  code: 'HCM69' | 'MN111' | 'SG168' | 'SG169' | 'SG126';
   areaLabel: string;
   headName: string;
   headRole: string;
@@ -133,7 +133,7 @@ export const REGIONAL_EXECUTIVE_HUBS: RegionalExecutiveHub[] = [
     title: 'Khu Vực Kinh Doanh MN111',
     subtitle: 'Trực thuộc Green Power Group',
     leadName: 'Vũ Kim Ngân',
-    leadRole: 'Giám đốc Khu vực Cấp cao (PSSM)',
+    leadRole: 'Giám đốc Khu vực Cấp cao (SSM)',
     leadPortrait: '/images/leaders/avatars/ngan-vu.jpg',
     scaleBadge: 'Khu vực Cấp cao',
     description:
@@ -144,7 +144,7 @@ export const REGIONAL_EXECUTIVE_HUBS: RegionalExecutiveHub[] = [
     title: 'Khu Vực Kinh Doanh SG168',
     subtitle: 'Trực thuộc Green Power Group',
     leadName: 'Đào Minh Phương',
-    leadRole: 'Giám đốc Khu vực (SM)',
+    leadRole: 'Quyền Giám đốc Khu vực Cấp cao (PSSM)',
     leadPortrait: '/images/leaders/avatars/dao-minh-phuong.jpg',
     leadProfileId: 'dao-minh-phuong',
     scaleBadge: 'Đội ngũ đa ngành',
@@ -162,6 +162,17 @@ export const REGIONAL_EXECUTIVE_HUBS: RegionalExecutiveHub[] = [
     scaleBadge: 'Chuẩn mực Ngân hàng',
     description:
       'Khởi đầu từ kỷ luật của một Kiểm soát viên ngân hàng, khu vực xây dựng môi trường bảo hiểm xanh, sạch, đẹp, nơi mỗi tư vấn viên đều vững nền tảng pháp lý và làm nghề vì khách hàng.',
+  },
+  {
+    code: 'SG126',
+    title: 'Khu Vực Kinh Doanh SG126',
+    subtitle: 'Trực thuộc Green Power Group',
+    leadName: 'Hiền Bùi',
+    leadRole: 'Giám đốc Khu vực (SM)',
+    leadPortrait: '/images/leaders/avatars/hien-bui.jpg',
+    scaleBadge: 'Khu vực Mới',
+    description:
+      'Khu vực kinh doanh mới trực thuộc Green Power Group do Giám đốc Khu vực (SM) Hiền Bùi dẫn dắt, kế thừa trọn vẹn chuẩn mực làm nghề minh bạch, đào tạo bài bản và đồng hành dài lâu cùng khách hàng.',
   },
 ];
 
@@ -262,17 +273,17 @@ export const REGIONAL_ORG_BRANCHES: OrgAreaBranch[] = [
     code: 'MN111',
     areaLabel: 'Khu Vực MN111',
     headName: 'Vũ Kim Ngân',
-    headRole: 'PSSM • Giám đốc Khu vực Cấp cao',
+    headRole: 'SSM • Giám đốc Khu vực Cấp cao',
     headAvatar: '/images/leaders/avatars/ngan-vu.jpg',
     keyManagers: [],
     moreCountNote:
-      'Đội ngũ quản lý trực thuộc PSSM Vũ Kim Ngân tại khu vực MN111 gồm DM (Lê Thị Phương Linh, Nguyễn Thị Bích Quyên, Nguyễn Ngọc Thùy Nương, Lê Vũ Anh Kha), UM (Bùi Thị Đạo, Lương Thị Ánh Nga, Ngụy Văn Minh) và SUM (Huỳnh Mai, Võ Thị Bích Trang).',
+      'Đội ngũ quản lý trực thuộc SSM Vũ Kim Ngân tại khu vực MN111 gồm DM (Lê Thị Phương Linh, Nguyễn Thị Bích Quyên, Nguyễn Ngọc Thùy Nương, Lê Vũ Anh Kha), UM (Bùi Thị Đạo, Lương Thị Ánh Nga, Ngụy Văn Minh) và SUM (Huỳnh Mai, Võ Thị Bích Trang).',
   },
   {
     code: 'SG168',
     areaLabel: 'Khu Vực SG168',
     headName: 'Đào Minh Phương',
-    headRole: 'SM • Giám đốc Khu vực',
+    headRole: 'PSSM • Quyền Giám đốc Khu vực Cấp cao',
     headAvatar: '/images/leaders/avatars/dao-minh-phuong.jpg',
     headLeaderId: 'dao-minh-phuong',
     keyManagers: [
@@ -383,6 +394,16 @@ export const REGIONAL_ORG_BRANCHES: OrgAreaBranch[] = [
     ],
     moreCountNote:
       'Cùng các quản lý UM (Nguyễn Thị Sen, Tôn Nữ Thùy Dương, Nguyễn Thị Ngọc Tâm, Nguyễn Thị Hương Giang, Nguyễn Thị Nga) và SUM Bùi Phước Ngoan trực thuộc SG169.',
+  },
+  {
+    code: 'SG126',
+    areaLabel: 'Khu Vực SG126',
+    headName: 'Hiền Bùi',
+    headRole: 'SM • Giám đốc Khu vực',
+    headAvatar: '/images/leaders/avatars/hien-bui.jpg',
+    keyManagers: [],
+    moreCountNote:
+      'Khu vực kinh doanh SG126 trực thuộc Green Power Group do SM Hiền Bùi dẫn dắt — đang tiếp tục cập nhật hồ sơ đội ngũ quản lý tại cổng /ho-so-quan-ly?khu-vuc=SG126.',
   },
 ];
 

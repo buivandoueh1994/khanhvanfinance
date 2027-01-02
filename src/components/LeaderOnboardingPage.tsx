@@ -70,7 +70,7 @@ const ROLE_OPTIONS: RoleOption[] = [
   },
 ];
 
-const UNIT_SUGGESTIONS = ['HCM69', 'MN111', 'SG168', 'SG169', 'GVA01', 'HCM02', 'HCM03'];
+const UNIT_SUGGESTIONS = ['HCM69', 'MN111', 'SG168', 'SG169', 'SG126', 'GVA01', 'HCM02', 'HCM03'];
 
 const ACHIEVEMENT_CHIPS = [
   'MDRT',
@@ -616,18 +616,35 @@ export const LeaderOnboardingPage: React.FC = () => {
   }
 
   const [form, setForm] = useState<LeaderProfileData>(() => {
+    let urlUnit = '';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawUnit = params.get('khu-vuc') || params.get('unit') || '';
+      if (rawUnit) {
+        urlUnit = rawUnit.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      }
+    } catch {
+      // ignore
+    }
     try {
       const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          return { ...EMPTY_FORM, ...parsed };
+          return {
+            ...EMPTY_FORM,
+            ...parsed,
+            ...(urlUnit ? { unitCode: urlUnit } : {}),
+          };
         }
       }
     } catch {
       // ignore storage access issues in private mode
     }
-    return EMPTY_FORM;
+    return {
+      ...EMPTY_FORM,
+      ...(urlUnit ? { unitCode: urlUnit } : {}),
+    };
   });
   const [selectedRoleCode, setSelectedRoleCode] = useState<string>(() => {
     const matched = ROLE_OPTIONS.find(
